@@ -1,0 +1,550 @@
+<ui:IzumiWindow
+  Background="{DynamicResource BackgroundBrush}"
+  FullScreenButtonIsVisible="{Binding FullScreenButtonIsVisible}"
+  Height="780"
+  Icon="avares://IzumiMusic/Assets/app.png"
+  MinHeight="620"
+  MinWidth="1020"
+  Title="IzumiMusic"
+  Width="1240"
+  d:DesignHeight="780"
+  d:DesignWidth="1240"
+  mc:Ignorable="d"
+  x:Class="IzumiMusic.Views.MainWindow"
+  x:DataType="vm:MainViewModel"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:ctl="using:IzumiMusic.Views.Controls"
+  xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+  xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+  xmlns:models="using:IzumiMusic.Models"
+  xmlns:ui="https://izumiui.dev"
+  xmlns:vm="using:IzumiMusic.ViewModels"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+  <!--
+    外壳：标题栏搜索 + 左侧 Sidebar + 右侧页面 + 底部播放条 + 播放列表抽屉。
+    
+    页面在 Views/Pages 里，由 ViewLocator 按 ViewModel 类型找出来，
+    StackContent 负责换页时的滑入动画。
+    对话框（登录 / 新建歌单 / 改名 / 删除确认）不在这里叠遮罩，走库里的 ActionDialog，
+    由代码后置按 ViewModel 的状态开关——那两个控件自带遮罩、焦点管理和 Esc 关闭。
+    
+    Sidebar 的选中项认字符串键，所以这里只绑 NavKey（单向），
+    点击方向由代码后置的 ItemInvoked 翻译成导航。
+  -->
+
+  <Design.DataContext>
+    <vm:MainViewModel />
+  </Design.DataContext>
+
+  <ui:IzumiWindow.KeyBindings>
+    <KeyBinding Gesture="Ctrl+L" />
+  </ui:IzumiWindow.KeyBindings>
+
+  <ui:IzumiWindow.TitleBarContent>
+    <!--
+      宽度必须写死：标题栏内容会按自己的宽度居中摆放，剩下的空白留在 TitleBar 上，
+      那段仍然能拖动窗口。写 ColumnDefinitions="*" 会撑满整条标题栏，
+      右侧就变成一块点不动的死区。
+    -->
+    <Grid ColumnDefinitions="Auto, *">
+      <!--
+        返回：退回上一个页面。没有历史时禁用（藏掉会让右边的搜索框左右跳）。
+        图标颜色放在 Button.Styles 里而不是本地值上——本地值会盖住主题里的 :disabled 前景色，
+        禁用时就看不出「点不动」。
+      -->
+      <Button
+        Classes="transparent"
+        Command="{Binding GoBackCommand}"
+        CornerRadius="999"
+        HorizontalAlignment="Left"
+        IsEnabled="{Binding CanGoBack}"
+        Padding="12"
+        RenderTransformOrigin="50%, 50%"
+        ToolTip.Tip="返回"
+        VerticalAlignment="Bottom">
+        <PathIcon
+          Data="{x:Static ui:IzumiIcon.ChevronRight}"
+          Height="13"
+          RenderTransformOrigin="50% 50%"
+          Width="13" />
+        <Button.RenderTransform>
+          <RotateTransform Angle="180" />
+        </Button.RenderTransform>
+        <Button.Styles>
+          <Style Selector="Button PathIcon">
+            <Setter Property="Foreground" Value="{DynamicResource ForegroundSecondaryBrush}" />
+          </Style>
+          <Style Selector="Button:disabled PathIcon">
+            <Setter Property="Foreground" Value="{DynamicResource ForegroundDisableBrush}" />
+          </Style>
+          <Style Selector="Button:pressed PathIcon">
+            <Setter Property="RenderTransform" Value="scale(0.92)" />
+          </Style>
+        </Button.Styles>
+      </Button>
+      <ui:SearchTextBox
+        Grid.Column="1"
+        HorizontalAlignment="Stretch"
+        MaxWidth="360"
+        Name="SearchTextBox"
+        PlaceholderText="搜索音乐"
+        SearchCommand="{Binding SearchCommand}"
+        Text="{Binding Query}"
+        VerticalAlignment="Center" />
+    </Grid>
+  </ui:IzumiWindow.TitleBarContent>
+
+  <Grid
+    ColumnDefinitions="Auto,*"
+    RowDefinitions="*,Auto"
+    x:Name="ShellRoot">
+
+    <ui:Sidebar
+      Classes="sub-primary"
+      Grid.Column="0"
+      Grid.Row="0"
+      IsExpanded="{Binding IsSidebarExpanded, Mode=TwoWay}"
+      IsExpandedButtonVisible="True"
+      ItemInvoked="OnSidebarItemInvoked"
+      Label="主导航"
+      Name="NavSidebar"
+      PropertyChanged="OnSidebarExpandedChanged"
+      SelectedKey="{Binding NavKey, Mode=OneWay}"
+      SideBarExpandedWidth="232">
+
+      <ui:Sidebar.Header>
+        <StackPanel
+          Margin="4,0,0,0"
+          Orientation="Horizontal"
+          Spacing="9"
+          VerticalAlignment="Center">
+          <!--
+            图标用 Assets 里的应用图标（和窗口、托盘同一份文件），不再另外拼一个矢量方音符。
+            图片本身画好了圆角和底色，这里只负责裁圆 + 按 26 缩小；折起来的时候它就是唯一的标识。
+          -->
+          <Border
+            ClipToBounds="True"
+            CornerRadius="7"
+            Height="32"
+            VerticalAlignment="Center"
+            Width="32">
+            <Image
+              RenderOptions.BitmapInterpolationMode="HighQuality"
+              Source="avares://IzumiMusic/Assets/app.png"
+              Stretch="UniformToFill" />
+          </Border>
+          <StackPanel
+            IsVisible="{Binding #NavSidebar.IsExpanded}"
+            Spacing="0"
+            VerticalAlignment="Center">
+            <TextBlock
+              FontSize="13.5"
+              FontWeight="Bold"
+              Foreground="{DynamicResource ForegroundBrush}"
+              Text="IzumiMusic" />
+            <TextBlock
+              FontSize="9.5"
+              Foreground="{DynamicResource ForegroundTertiaryBrush}"
+              Text="QQ 音乐桌面端" />
+          </StackPanel>
+        </StackPanel>
+      </ui:Sidebar.Header>
+
+      <ui:Sidebar.Sections>
+        <ui:SidebarSection Header="在线音乐">
+          <ui:SidebarItem
+            Header="首页"
+            Icon="{x:Static ui:IzumiIcon.Home}"
+            Key="home" />
+          <ui:SidebarItem
+            Header="每日推荐"
+            Icon="{x:Static ui:IzumiIcon.Calendar}"
+            Key="daily" />
+          <ui:SidebarItem
+            Header="电台"
+            Icon="{x:Static ui:IzumiIcon.Headphone}"
+            Key="radio" />
+          <ui:SidebarItem
+            Header="排行榜"
+            Icon="{x:Static ui:IzumiIcon.PieSingle}"
+            Key="toplist" />
+          <ui:SidebarItem
+            Header="已购音乐"
+            Icon="{x:Static ui:IzumiIcon.ShoppingCart}"
+            Key="purchased" />
+
+          <ui:SidebarItem
+            Header="我的歌单"
+            Icon="{x:Static ui:IzumiIcon.BookShelf}"
+            IsExpanded="True"
+            Key="playlists"
+            Name="PlaylistRoot" />
+        </ui:SidebarSection>
+
+        <ui:SidebarSection Header="本地">
+          <!--
+            这一组没有写死的行：目录由代码后置按本地目录列表追加，一条目录一行。
+            没有目录时整组（连标题一起）隐藏——只留一个空标题在那里点不动，看着像坏了。
+          -->
+        </ui:SidebarSection>
+      </ui:Sidebar.Sections>
+
+      <ui:Sidebar.FooterSections>
+        <ui:SidebarSection>
+          <ui:SidebarItem
+            Header="设置"
+            Icon="{x:Static ui:IzumiIcon.Setting}"
+            Key="settings" />
+        </ui:SidebarSection>
+      </ui:Sidebar.FooterSections>
+
+      <ui:Sidebar.Footer>
+        <StackPanel Spacing="4">
+
+          <!--
+            新建歌单：放在设置下面、账号卡片上面。
+            它不是侧栏的一行（不做成 SidebarItem）：点它打开的是弹窗，不是切页，
+            混进侧栏列表会多出一个会被高亮的假页面。
+            收起侧栏时只留图标，所以文字跟着 IsExpanded 显隐，整行内容由样式居中对齐。
+          -->
+          <Button
+            Classes="navAction"
+            Classes.expanded="{Binding #NavSidebar.IsExpanded}"
+            Command="{Binding OpenAddPlaylistCommand}"
+            IsVisible="{Binding CanAddPlaylist}"
+            ToolTip.Tip="新建歌单">
+            <StackPanel Orientation="Horizontal" Spacing="10">
+              <ui:Icon
+                Foreground="{DynamicResource ForegroundSecondaryBrush}"
+                Height="16"
+                Source="{x:Static ui:IzumiIcon.Add}"
+                VerticalAlignment="Center"
+                Width="16" />
+              <TextBlock
+                FontSize="12"
+                Foreground="{DynamicResource ForegroundSecondaryBrush}"
+                IsVisible="{Binding #NavSidebar.IsExpanded}"
+                Text="新建歌单"
+                VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+
+          <Grid>
+
+            <!--  未登录：整块是登录入口  -->
+            <Button
+              BorderThickness="0"
+              Classes="transparent"
+              Click="OnLoginClick"
+              HorizontalAlignment="Stretch"
+              HorizontalContentAlignment="Left"
+              IsVisible="{Binding !IsLoggedIn}"
+              Padding="4"
+              ToolTip.Tip="扫码登录">
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <Border
+                  Background="{DynamicResource PrimarySubtleBrush}"
+                  CornerRadius="14"
+                  Height="28"
+                  Width="28">
+                  <ui:Icon
+                    Foreground="{DynamicResource PrimaryBrush}"
+                    Height="15"
+                    HorizontalAlignment="Center"
+                    Source="{x:Static ui:IzumiIcon.ContactCard}"
+                    VerticalAlignment="Center"
+                    Width="15" />
+                </Border>
+                <StackPanel
+                  IsVisible="{Binding #NavSidebar.IsExpanded}"
+                  Spacing="0"
+                  VerticalAlignment="Center">
+                  <TextBlock
+                    FontSize="12"
+                    FontWeight="SemiBold"
+                    Foreground="{DynamicResource ForegroundBrush}"
+                    Text="登录 / 注册" />
+                  <TextBlock
+                    FontSize="9.5"
+                    Foreground="{DynamicResource ForegroundTertiaryBrush}"
+                    Text="同步歌单与会员权益" />
+                </StackPanel>
+              </StackPanel>
+            </Button>
+
+            <!--  已登录：头像 + 昵称，点开是账号菜单  -->
+            <Button
+              BorderThickness="0"
+              Classes="transparent"
+              HorizontalAlignment="Stretch"
+              HorizontalContentAlignment="Left"
+              IsVisible="{Binding IsLoggedIn}"
+              Padding="4"
+              ToolTip.Tip="{Binding Nickname}">
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <Panel Height="28" Width="28">
+                  <Ellipse Fill="{DynamicResource SurfaceMutedBrush}" IsVisible="{Binding !HasAvatarImage}" />
+                  <TextBlock
+                    FontSize="11"
+                    Foreground="{DynamicResource ForegroundSecondaryBrush}"
+                    HorizontalAlignment="Center"
+                    IsVisible="{Binding !HasAvatarImage}"
+                    Text="{Binding AvatarInitial}"
+                    VerticalAlignment="Center" />
+                  <Ellipse IsVisible="{Binding HasAvatarImage}">
+                    <Ellipse.Fill>
+                      <ImageBrush Source="{Binding AvatarImage}" Stretch="UniformToFill" />
+                    </Ellipse.Fill>
+                  </Ellipse>
+                </Panel>
+                <StackPanel
+                  IsVisible="{Binding #NavSidebar.IsExpanded}"
+                  Spacing="0"
+                  VerticalAlignment="Center">
+                  <TextBlock
+                    FontSize="11.5"
+                    FontWeight="SemiBold"
+                    Foreground="{DynamicResource ForegroundBrush}"
+                    MaxWidth="120"
+                    Text="{Binding Nickname}"
+                    TextTrimming="CharacterEllipsis" />
+                  <StackPanel Orientation="Horizontal" Spacing="4">
+                    <TextBlock
+                      FontSize="9"
+                      Foreground="{DynamicResource PrimaryBrush}"
+                      IsVisible="{Binding IsVip}"
+                      Text="{Binding MembershipTag}" />
+                    <TextBlock
+                      FontSize="9"
+                      Foreground="{DynamicResource ForegroundTertiaryBrush}"
+                      Text="{Binding AccountSubtitle}"
+                      TextTrimming="CharacterEllipsis" />
+                  </StackPanel>
+                </StackPanel>
+              </StackPanel>
+              <Button.Flyout>
+                <ui:IzumiMenuFlyout Placement="Top">
+                  <MenuItem Click="OnLogoutClick" Header="退出登录" />
+                </ui:IzumiMenuFlyout>
+              </Button.Flyout>
+            </Button>
+          </Grid>
+        </StackPanel>
+      </ui:Sidebar.Footer>
+    </ui:Sidebar>
+
+    <!--
+      右：页面。ViewModel 由外壳给，视图由 ViewLocator 按类型找，
+      换页时 StackContent 会做一次滑入 / 滑出。
+      
+      加载遮罩放在外壳这一层，而不是每个页面各写一套：
+      只要当前页在拉数据，就盖一层不透明的背景色 + 大圆环，
+      旧列表、旧抬头都不会先露一下再被换掉——这是全局约定，
+      新增页面也不需要再补一遍。
+    -->
+    <Border
+      Background="{DynamicResource BackgroundBrush}"
+      Grid.Column="1"
+      Grid.Row="0"
+      Margin="0,50,0,0"
+      Name="RootBackground"
+      Padding="24,16,24,0">
+      <Panel>
+        <ui:StackContent Content="{Binding CurrentPage}" IsBack="{Binding ContentIsBack}" />
+
+        <Border Background="{DynamicResource BackgroundBrush}" IsVisible="{Binding CurrentPage.IsBusy}">
+          <StackPanel
+            HorizontalAlignment="Center"
+            Spacing="16"
+            VerticalAlignment="Center">
+            <ui:ProgressRing
+              Height="72"
+              HorizontalAlignment="Center"
+              IsActive="True"
+              IsIndeterminate="True"
+              Width="72" />
+            <TextBlock
+              Classes="hint"
+              FontSize="12.5"
+              HorizontalAlignment="Center"
+              MaxWidth="360"
+              Text="{Binding CurrentPage.Status}"
+              TextAlignment="Center"
+              TextTrimming="CharacterEllipsis" />
+          </StackPanel>
+        </Border>
+      </Panel>
+    </Border>
+
+    <!--  底部播放条：跨两列，像 QQ 音乐那样压在最底下  -->
+    <Border
+      Background="{DynamicResource SurfaceBrush}"
+      BorderBrush="{DynamicResource BorderBrush}"
+      BorderThickness="0,1,0,0"
+      BoxShadow="{DynamicResource PlayerShadow}"
+      Grid.ColumnSpan="2"
+      Grid.Row="1"
+      Height="84"
+      x:Name="PlayerBar">
+      <ctl:PlayerBar />
+    </Border>
+
+    <!--
+      播放列表抽屉（库里的 PopupDrawer，从右边滑出来）。
+      Overlay 模式：控件会把自己挂到窗口的 OverlayLayer 上，铺满整个客户区，
+      所以这里写的 Grid.Row / Column 只是 Inline 模式下的原始位置（切回 Inline 时用得上）。
+      关闭按钮和 Esc / 点遮罩关闭都由控件自己提供，内容里不要再放一个。
+    -->
+    <ui:PopupDrawer
+      DrawerWidth="360"
+      Grid.Column="1"
+      Grid.Row="0"
+      IsLightDismissEnabled="True"
+      IsOpen="{Binding IsQueueOpen}"
+      Mode="Overlay"
+      Position="Right"
+      x:Name="QueueDrawer">
+      <Grid Margin="12,14,0,10" RowDefinitions="Auto,*">
+        <StackPanel
+          Grid.Row="0"
+          Margin="0,0,52,10"
+          Spacing="3">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <TextBlock
+              FontSize="16"
+              FontWeight="Bold"
+              Foreground="{DynamicResource ForegroundBrush}"
+              Text="当前播放" />
+            <!--  电台的队列会自己往后长，标一下，免得用户以为列表卡住了  -->
+            <Border
+              Background="{DynamicResource PrimarySubtleBrush}"
+              CornerRadius="4"
+              IsVisible="{Binding IsRadioMode}"
+              Padding="6,1"
+              VerticalAlignment="Center">
+              <TextBlock
+                FontSize="9"
+                Foreground="{DynamicResource PrimaryBrush}"
+                Text="无限电台" />
+            </Border>
+          </StackPanel>
+          <TextBlock
+            Classes="hint"
+            IsVisible="{Binding HasQueue}"
+            Text="{Binding QueuePositionText}" />
+        </StackPanel>
+
+        <!--  空队列时给一句话，别让抽屉空着像坏了  -->
+        <TextBlock
+          Classes="hint"
+          Grid.Row="1"
+          IsVisible="{Binding !HasQueue}"
+          Margin="2,20,0,0"
+          Text="队列还是空的，点任意一首歌开始播放"
+          VerticalAlignment="Top" />
+
+        <ui:SmoothScrollViewer
+          Grid.Row="1"
+          HorizontalScrollBarVisibility="Disabled"
+          Padding="0,0,10,0"
+          VerticalScrollBarVisibility="Auto"
+          x:Name="QueueScroller">
+          <ItemsControl ItemsSource="{Binding QueueItems}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <VirtualizingStackPanel Orientation="Vertical" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="models:TrackRow">
+                <Button
+                  Classes="track"
+                  Classes.current="{Binding IsCurrent}"
+                  Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).PlayQueueRowCommand}"
+                  CommandParameter="{Binding}"
+                  ContextRequested="OnQueueRowContextRequested"
+                  Margin="0,1"
+                  ToolTip.Tip="{Binding Title}">
+                  <Grid
+                    ColumnDefinitions="Auto,*,Auto"
+                    ColumnSpacing="4"
+                    Height="42"
+                    Margin="8,0">
+
+                    <!--
+                      行首状态位：悬停时是播放键（点这一行就放这首），
+                      正在放的那一行换成三根律动条——在放时跳动，暂停时冻住。
+                      显隐全靠 Button.track 的伪类样式（Styles/Controls.axaml），
+                      这里不写本地值，否则样式里的 Setter 盖不住。
+                    -->
+                    <Panel
+                      Grid.Column="0"
+                      Height="14"
+                      VerticalAlignment="Center"
+                      Width="14">
+                      <ui:Icon
+                        Classes="rowGlyph"
+                        Foreground="{DynamicResource ForegroundSecondaryBrush}"
+                        Height="11"
+                        HorizontalAlignment="Center"
+                        Source="{x:Static ui:IzumiIcon.Play}"
+                        Width="11" />
+                      <ctl:NowPlayingBars HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Panel>
+
+                    <StackPanel
+                      Grid.Column="1"
+                      Margin="2,0,8,0"
+                      Spacing="1"
+                      VerticalAlignment="Center">
+                      <TextBlock
+                        FontSize="12.5"
+                        Foreground="{DynamicResource ForegroundBrush}"
+                        Text="{Binding Title}"
+                        TextTrimming="CharacterEllipsis" />
+                      <TextBlock
+                        FontSize="10.5"
+                        Foreground="{DynamicResource ForegroundTertiaryBrush}"
+                        Text="{Binding Artist}"
+                        TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                    <TextBlock
+                      FontSize="10.5"
+                      Foreground="{DynamicResource ForegroundTertiaryBrush}"
+                      Grid.Column="2"
+                      Text="{Binding Duration}"
+                      VerticalAlignment="Center" />
+                  </Grid>
+                </Button>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ui:SmoothScrollViewer>
+      </Grid>
+    </ui:PopupDrawer>
+
+    <!--
+      歌词页覆盖层。
+      不用 PopupDrawer 的 Overlay 模式：那一层挂在窗口的 OverlayLayer 上，
+      连自绘标题栏上的窗口按钮都会一起盖住，按钮就点不动了。
+      改成 ShellRoot 里的普通层之后，它只盖侧栏 / 页面 / 播放条（三者都在本 Grid 内），
+      而窗口按钮在窗口模板的 ZIndex=999 覆盖层里，始终浮在上面。
+      
+      条目铺满两行两列（含底部播放条），只有窗口按钮露出来；
+      显示 / 隐藏与滑入动画在代码后置里做，因为 IsVisible 切换本身没法带过渡。
+    -->
+    <Border
+      Background="Transparent"
+      ClipToBounds="True"
+      Grid.Column="0"
+      Grid.ColumnSpan="2"
+      Grid.Row="0"
+      Grid.RowSpan="2"
+      IsVisible="False"
+      ZIndex="20"
+      x:Name="LyricsOverlay">
+      <ctl:LyricsView x:Name="LyricsPage" />
+    </Border>
+  </Grid>
+</ui:IzumiWindow>

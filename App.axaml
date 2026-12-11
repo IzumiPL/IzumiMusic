@@ -1,0 +1,46 @@
+<Application
+  RequestedThemeVariant="Default"
+  x:Class="IzumiMusic.App"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:local="using:IzumiMusic"
+  xmlns:ui="clr-namespace:IzumiUI.Styling;assembly=IzumiUI"
+  xmlns:wnd="clr-namespace:IzumiUI.Windowing;assembly=IzumiUI"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!--  跟随系统深浅色；设置页可以改成固定浅色/深色，IZUMI_THEME=light|dark 也能强制。  -->
+
+  <Application.DataTemplates>
+    <local:ViewLocator />
+  </Application.DataTemplates>
+
+  <Application.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceInclude Source="/Styles/Colors.axaml" />
+        <ResourceInclude Source="/Styles/Compact.axaml" />
+      </ResourceDictionary.MergedDictionaries>
+    </ResourceDictionary>
+  </Application.Resources>
+
+  <Application.Styles>
+    <ui:IzumiTheme />
+    <StyleInclude Source="/Styles/Styles.axaml" />
+
+    <Style Selector="wnd|IzumiWindow.has_lyrics /template/ Button#PART_MinimizeButton /template/ PathIcon#Icon,     wnd|IzumiWindow.has_lyrics /template/ Button#PART_MaximizeButton /template/ PathIcon#Icon,     wnd|IzumiWindow.has_lyrics /template/ Button#PART_CloseButton /template/ PathIcon#Icon,     wnd|IzumiWindow.has_lyrics /template/ Button#PART_FullScreenButton /template/ PathIcon#Icon">
+      <Setter Property="Foreground" Value="#FFFFFF" />
+    </Style>
+
+    <Style Selector="wnd|IzumiWindow.has_lyrics /template/ Button#PART_MinimizeButton:pointerover /template/ PathIcon#Icon,     wnd|IzumiWindow.has_lyrics /template/ Button#PART_MaximizeButton:pointerover /template/ PathIcon#Icon,     wnd|IzumiWindow.has_lyrics /template/ Button#PART_FullScreenButton:pointerover /template/ PathIcon#Icon">
+      <Setter Property="Foreground" Value="{DynamicResource PrimaryBrush}" />
+    </Style>
+
+    <Style Selector="wnd|IzumiWindow.has_lyrics /template/ Button#PART_CloseButton:pointerover /template/ PathIcon#Icon">
+      <Setter Property="Foreground" Value="Red" />
+    </Style>
+
+    <Style Selector="Button.toggle-active /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource PrimarySubtleBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource PrimaryBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource PrimaryBorderBrush}" />
+    </Style>
+  </Application.Styles>
+</Application>

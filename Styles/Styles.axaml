@@ -1,0 +1,529 @@
+<Styles
+  xmlns="https://github.com/avaloniaui"
+  xmlns:ui="https://izumiui.dev"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!--
+    全应用共用的控件样式。
+    放在 App 级是因为主窗口和每个页面是不同文件，样式写在哪边都会被另一边的控件漏掉。
+    
+    「主按钮 / 无边按钮」直接用 IzumiUI 的 Button 主题（Classes="primary" / "transparent"），
+    这里只留库里面没有的语义：.icon / .play / .track / .card / .pill / .chip 等。
+    所以要区别对待：凡是换配色能解决的，一律改 Colors.axaml，不要在这里再定义一套。
+  -->
+
+  <!--
+    只有图标的按钮一律用 ui:ToolButton：它的 Content 直接吃一个 Geometry，
+    模板自己画成图标，不用再套一层 ui:Icon，hover / pressed / disabled 也由库的主题处理。
+    下面这几个类只补尺寸，底色统一配 Classes="transparent"。
+  -->
+  <Style Selector="ui|ToolButton.icon">
+    <Setter Property="CornerRadius" Value="18" />
+    <Setter Property="Width" Value="34" />
+    <Setter Property="Height" Value="34" />
+    <Setter Property="MinWidth" Value="0" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+
+  <!--  播放条上的小图标按钮：比 .icon 小一号，省出中间的进度条空间。  -->
+  <Style Selector="ui|ToolButton.mini">
+    <Setter Property="CornerRadius" Value="7" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="Padding" Value="4" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+
+  <!--  收藏键：24 见方，贴在行尾 / 播放条上。  -->
+  <Style Selector="ui|ToolButton.heart">
+    <Setter Property="CornerRadius" Value="999" />
+    <Setter Property="Width" Value="24" />
+    <Setter Property="Height" Value="24" />
+    <Setter Property="MinWidth" Value="0" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="HorizontalAlignment" Value="Right" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+
+  <!--
+    开着的时候图标换成强调色。改的是 ToolButton 自己的 Foreground，
+    模板里的图标绑的就是它——直接给模板里的 Icon 写 Setter 会被 TemplateBinding 盖住。
+  -->
+  <Style Selector="ui|ToolButton.liked /template/ ui|Icon#PART_Icon">
+    <Setter Property="Foreground" Value="#ff6a6a" />
+  </Style>
+
+  <!--  开关类按钮（随机 / 循环）的「开着」底色。  -->
+  <Style Selector="ui|ToolButton.toggle-active /template/ Border#PART_Border">
+    <Setter Property="Background" Value="{DynamicResource PrimarySubtleBrush}" />
+  </Style>
+  <Style Selector="ui|ToolButton.toggle-active">
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryBrush}" />
+  </Style>
+
+  <!--  主播放键：强调色实心圆。  -->
+  <Style Selector="Button.play">
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="CornerRadius" Value="22" />
+    <Setter Property="Width" Value="42" />
+    <Setter Property="Height" Value="42" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+  <Style Selector="Button.play /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource PrimaryBrush}" />
+    <Setter Property="CornerRadius" Value="22" />
+  </Style>
+  <Style Selector="Button.play:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource PrimaryHoverBrush}" />
+  </Style>
+  <Style Selector="Button.play:pressed /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource PrimaryPressedBrush}" />
+  </Style>
+
+  <Style Selector="Button.no-hp:pointerover /template/ ContentPresenter#PART_ContentPresenter,      Button.no-hp:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="#FFFFFF" />
+  </Style>
+
+  <!--
+    曲目行：整行是一个按钮，点哪儿都播。
+    行高由页面固定（列表 48、首页热门 42），这里只管底色和圆角。
+  -->
+  <Style Selector="Button.track">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+  <Style Selector="Button.track /template/ ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="CornerRadius" Value="8" />
+  </Style>
+  <Style Selector="Button.track:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource SubtleBackgroundBrush}" />
+  </Style>
+  <Style Selector="Button.track.current /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource PrimarySubtleBrush}" />
+  </Style>
+
+  <!--
+    序号 / 播放键的互斥显示。
+    用伪类 + 后代选择器，而不是给每行挂 PointerEntered：虚拟化会复用行容器，
+    指针不动时滚走的那一行收不到 PointerExited，一路滚下来会留下一串播放键。
+    ：pointerover 由框架维护，永远跟着真实指针位置。
+    
+    顺序有意义：.current 的规则写在后面，正在播放的那一行在悬停时也保持强调色标记。
+  -->
+  <Style Selector="ui|Icon.rowGlyph">
+    <Setter Property="IsVisible" Value="False" />
+  </Style>
+  <Style Selector="Button.track:pointerover TextBlock.rowIndex">
+    <Setter Property="IsVisible" Value="False" />
+  </Style>
+  <Style Selector="Button.track:pointerover ui|Icon.rowGlyph">
+    <Setter Property="IsVisible" Value="True" />
+  </Style>
+  <Style Selector="Button.track.current TextBlock.rowIndex">
+    <Setter Property="IsVisible" Value="False" />
+  </Style>
+  <Style Selector="Button.track.current ui|Icon.rowGlyph">
+    <Setter Property="IsVisible" Value="False" />
+  </Style>
+
+  <Style Selector="Border.card">
+    <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="12" />
+  </Style>
+
+  <!--  行内收藏键：平时只是个空心心形，悬停浮一层圆底并把描边换成强调色。  -->
+  <!--
+    收藏键平时藏起来，悬停整行才浮出来；已经收藏过的常亮（这样别的页面也能一眼看出这首收过）。
+    显隐和可点性一起交给样式：光设 Opacity 0 的话它还是一块能点的透明区域，
+    点在那儿会既不播放也没有反馈。
+  -->
+  <Style Selector="Button.track ui|ToolButton.heart">
+    <Setter Property="Opacity" Value="0" />
+    <Setter Property="IsHitTestVisible" Value="False" />
+  </Style>
+  <Style Selector="Button.track:pointerover ui|ToolButton.heart">
+    <Setter Property="Opacity" Value="1" />
+    <Setter Property="IsHitTestVisible" Value="True" />
+  </Style>
+  <Style Selector="Button.track.liked ui|ToolButton.heart">
+    <Setter Property="Opacity" Value="1" />
+    <Setter Property="IsHitTestVisible" Value="True" />
+  </Style>
+  <Style Selector="ui|ToolButton.heart:pointerover /template/ ui|Icon#PART_Icon">
+    <Setter Property="Foreground" Value="#ff6a6a" />
+  </Style>
+
+  <Style Selector="Button.danger">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+  </Style>
+  <Style Selector="Button.danger:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+    <Setter Property="Background" Value="{DynamicResource SubtleBackgroundBrush}" />
+  </Style>
+  <Style Selector="Button.danger:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+    <Setter Property="Background" Value="{DynamicResource SubtleBackgroundBrush}" />
+  </Style>
+
+  <!--  胶囊按钮：歌单抬头上的「随机播放」这类次要动作。  -->
+  <Style Selector="Button.pill">
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="CornerRadius" Value="16" />
+    <Setter Property="Padding" Value="16,6" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+  <Style Selector="Button.pill /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource SurfaceMutedBrush}" />
+    <Setter Property="CornerRadius" Value="16" />
+  </Style>
+  <Style Selector="Button.pill:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource SelectBrush}" />
+  </Style>
+  <!-- <Style Selector="Button.pill:pressed /template/ ContentPresenter"> -->
+  <!-- <Setter Property="Background" Value="{DynamicResource PrimarySubtleBrush}" /> -->
+  <!-- </Style> -->
+
+  <!--  筛选胶囊：榜单、设置选项都用它。  -->
+  <Style Selector="Button.chip">
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+    <Setter Property="CornerRadius" Value="15" />
+    <Setter Property="Padding" Value="14,6" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="Foreground" Value="{DynamicResource ForegroundSecondaryBrush}" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+  <Style Selector="Button.chip /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource SurfaceMutedBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+    <Setter Property="CornerRadius" Value="15" />
+  </Style>
+  <Style Selector="Button.chip:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource SelectBrush}" />
+  </Style>
+  <Style Selector="Button.chip.active /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource PrimaryBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource PrimaryBrush}" />
+  </Style>
+  <Style Selector="Button.chip.active">
+    <Setter Property="Foreground" Value="{DynamicResource ForegroundOnBrush}" />
+  </Style>
+  <Style Selector="Button.chip.active TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource ForegroundOnBrush}" />
+  </Style>
+
+  <!--  文字链接（「查看全部」这种）：没有底色，只有悬停时变强调色。  -->
+  <Style Selector="Button.link">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="4,2" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="Foreground" Value="{DynamicResource ForegroundTertiaryBrush}" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+  <Style Selector="Button.link /template/ ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <Style Selector="Button.link:pointerover,   Button.link:pressed">
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryBrush}" />
+  </Style>
+
+  <!--
+    压在彩色横幅上的次要按钮（「换一批」）：底色是半透明白，
+    这样不管是浅色还是深色主题，它都跟着横幅的渐变色走。
+  -->
+  <Style Selector="Button.onMedia">
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="CornerRadius" Value="16" />
+    <Setter Property="Padding" Value="16,7" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="Foreground" Value="{DynamicResource OnMediaTextBrush}" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+  <Style Selector="Button.onMedia /template/ ContentPresenter">
+    <Setter Property="Background" Value="#26FFFFFF" />
+    <Setter Property="CornerRadius" Value="16" />
+  </Style>
+  <Style Selector="Button.onMedia:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="#3DFFFFFF" />
+  </Style>
+  <Style Selector="Button.onMedia:pressed /template/ ContentPresenter">
+    <Setter Property="Foreground" Value="#FFFFFFFF" />
+  </Style>
+
+  <!--
+    封面卡片（首页「猜你喜欢」、歌单推荐）：整块可点，悬停时封面压一层暗色并浮出播放键。
+    压暗层用 Panel.cardPlay 承载，显隐交给样式，不在 DataTemplate 里写事件——
+    卡片和曲目行一样会被复用，靠指针事件会留残影。
+  -->
+  <Style Selector="Button.card">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="CornerRadius" Value="12" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
+    <Setter Property="HorizontalContentAlignment" Value="Left" />
+    <Setter Property="VerticalContentAlignment" Value="Top" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+  <Style Selector="Button.card /template/ ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <Style Selector="Panel.cardPlay">
+    <Setter Property="Opacity" Value="0" />
+    <Setter Property="Transitions">
+      <Transitions>
+        <DoubleTransition Duration="0:0:0.12" Property="Opacity" />
+      </Transitions>
+    </Setter>
+  </Style>
+  <Style Selector="Button.card:pointerover Panel.cardPlay">
+    <Setter Property="Opacity" Value="1" />
+  </Style>
+
+  <!--
+    榜单 / 歌单推荐的大卡片：一整块彩色底，悬停时轻微上浮 + 阴影加深。
+    用 RenderTransform 而不是改尺寸：改尺寸会触发重排，横排一滑动就抖。
+  -->
+  <Style Selector="Button.tile">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="CornerRadius" Value="14" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="Transitions">
+      <Transitions>
+        <TransformOperationsTransition
+          Duration="0:0:0.14"
+          Easing="CubicEaseOut"
+          Property="RenderTransform" />
+      </Transitions>
+    </Setter>
+  </Style>
+  <Style Selector="Button.tile /template/ ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="CornerRadius" Value="14" />
+  </Style>
+  <Style Selector="Button.tile:pointerover">
+    <Setter Property="RenderTransform" Value="translate(0px,-2px)" />
+  </Style>
+
+  <!--  播放条上的小图标按钮：比 .icon 小一号，省出中间的进度条空间。  -->
+  <Style Selector="Button.mini">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="CornerRadius" Value="7" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+  <Style Selector="Button.mini /template/ ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <Style Selector="Button.mini:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource SubtleBackgroundBrush}" />
+  </Style>
+  <Style Selector="Button.mini.on /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource PrimarySubtleBrush}" />
+  </Style>
+
+  <!--
+    分段切换（已购页的「单曲 / 专辑」）。
+    背景必须写在 ContentPresenter 上：Button 模板里真正铺底的是它，
+    写在本体上会被模板的透明层盖掉。
+  -->
+  <Style Selector="Button.seg">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="CornerRadius" Value="9" />
+    <Setter Property="Padding" Value="16,7" />
+    <Setter Property="FontSize" Value="12.5" />
+    <Setter Property="Foreground" Value="{DynamicResource ForegroundSecondaryBrush}" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+  <Style Selector="Button.seg /template/ ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <Style Selector="Button.seg:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource SubtleBackgroundBrush}" />
+  </Style>
+  <Style Selector="Button.seg.on /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource PrimarySubtleBrush}" />
+  </Style>
+  <Style Selector="Button.seg.on">
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryBrush}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+
+  <!--
+    设置页的主题色色卡：外面一圈不铺底色，悬停时浮一层浅灰；
+    选中的那一格用强调色描边包一圈，色块本身不动。
+  -->
+  <Style Selector="Button.swatch">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="CornerRadius" Value="15" />
+    <Setter Property="Width" Value="30" />
+    <Setter Property="Height" Value="30" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+  <Style Selector="Button.swatch /template/ ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="2" />
+    <Setter Property="CornerRadius" Value="15" />
+  </Style>
+  <Style Selector="Button.swatch:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource SubtleBackgroundBrush}" />
+  </Style>
+  <Style Selector="Button.swatch.on /template/ ContentPresenter">
+    <Setter Property="BorderBrush" Value="{DynamicResource PrimaryBrush}" />
+  </Style>
+
+  <!--
+    侧栏底部的文字动作（新建歌单）：和 SidebarItem 长得像，但它是普通按钮，
+    不参与侧栏的选中 / 键盘导航——点了是开弹窗，不是切页。
+  -->
+  <Style Selector="Button.navAction">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="Height" Value="35" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+  <Style Selector="Button.navAction.expanded">
+    <Setter Property="Padding" Value="12,0" />
+    <Setter Property="HorizontalContentAlignment" Value="Left" />
+  </Style>
+  <Style Selector="Button.navAction /template/ ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="CornerRadius" Value="8" />
+  </Style>
+  <Style Selector="Button.navAction:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource SubtleBackgroundBrush}" />
+  </Style>
+  <Style Selector="Button.navAction:pointerover TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}" />
+  </Style>
+
+  <!--
+    歌词页的行：平时是半透明小字，唱到的那一行放大、加粗、变白。
+    颜色写死不跟主题走——歌词页永远压在封面暗底上（见 LyricsView.axaml）。
+  -->
+  <Style Selector="TextBlock.lyricLine">
+    <Setter Property="FontSize" Value="{DynamicResource LyricsFontSize}" />
+    <Setter Property="Foreground" Value="#8CFFFFFF" />
+    <Setter Property="TextWrapping" Value="NoWrap" />
+  </Style>
+  <Style Selector="TextBlock.lyricLine.current">
+    <Setter Property="FontSize" Value="{DynamicResource CurrentLyricsFontSize}" />
+    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="Foreground" Value="#FFFFFFFF" />
+  </Style>
+
+  <!--  设置页 / 页面里成块的分组标题。  -->
+  <Style Selector="TextBlock.section">
+    <Setter Property="FontSize" Value="15" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}" />
+  </Style>
+  <Style Selector="TextBlock.hint">
+    <Setter Property="FontSize" Value="16" />
+  </Style>
+
+  <Style Selector="Slider.volume">
+    <Setter Property="MinWidth" Value="96" />
+    <Setter Property="Width" Value="96" />
+    <Setter Property="Height" Value="24" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryBrush}" />
+  </Style>
+
+  <Style Selector="ui|ColorPickerButton.round">
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="MinWidth" Value="0" />
+    <Setter Property="Width" Value="24" />
+    <Setter Property="Height" Value="24" />
+    <Setter Property="Margin" Value="5" />
+    <Setter Property="CornerRadius" Value="99" />
+  </Style>
+
+  <!--
+    「正在放」那三根跳动的小条（曲目表和播放列表抽屉共用，见 Views/Controls/NowPlayingBars）。
+    
+    动画只能写在 Style 里：Avalonia 11 把控件上的 Animations 属性拿掉了，
+    只能靠类选择器挂。三根条用不同的时长 / 幅度，看起来才像在跳，而不是三根一起呼吸。
+    高度动画会走布局，但只有当前这一行在动、行高固定 42，代价可以忽略。
+  -->
+  <Style Selector="Rectangle.eq1">
+    <Style.Animations>
+      <Animation
+        Duration="0:0:0.9"
+        IterationCount="INFINITE"
+        PlaybackDirection="Alternate">
+        <KeyFrame Cue="0%">
+          <Setter Property="Height" Value="3" />
+        </KeyFrame>
+        <KeyFrame Cue="100%">
+          <Setter Property="Height" Value="12" />
+        </KeyFrame>
+      </Animation>
+    </Style.Animations>
+  </Style>
+  <Style Selector="Rectangle.eq2">
+    <Style.Animations>
+      <Animation
+        Duration="0:0:0.65"
+        IterationCount="INFINITE"
+        PlaybackDirection="Alternate">
+        <KeyFrame Cue="0%">
+          <Setter Property="Height" Value="12" />
+        </KeyFrame>
+        <KeyFrame Cue="100%">
+          <Setter Property="Height" Value="4" />
+        </KeyFrame>
+      </Animation>
+    </Style.Animations>
+  </Style>
+  <Style Selector="Rectangle.eq3">
+    <Style.Animations>
+      <Animation
+        Duration="0:0:1.05"
+        IterationCount="INFINITE"
+        PlaybackDirection="Alternate">
+        <KeyFrame Cue="0%">
+          <Setter Property="Height" Value="5" />
+        </KeyFrame>
+        <KeyFrame Cue="100%">
+          <Setter Property="Height" Value="11" />
+        </KeyFrame>
+      </Animation>
+    </Style.Animations>
+  </Style>
+
+</Styles>

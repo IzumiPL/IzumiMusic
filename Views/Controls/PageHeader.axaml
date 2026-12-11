@@ -1,0 +1,61 @@
+<UserControl
+  x:Class="IzumiMusic.Views.Controls.PageHeader"
+  x:DataType="pvm:PageViewModel"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:pvm="using:IzumiMusic.ViewModels.Pages"
+  xmlns:ui="https://izumiui.dev"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+  <!--
+    页面标题条。标题、副标题来自所在页面的 ViewModel，所以每个页面直接放一个就够了。
+
+    这里**不再有状态胶囊**：操作结果（正在播放 / 已收藏 / 播放失败）统一由
+    Services/InfoBarService 弹提示条，页头只留标题和「刷新」。
+    Status 属性还在，但只喂加载遮罩上那句说明和命令行自检。
+  -->
+  <Grid ColumnDefinitions="*,Auto" Margin="2,0,2,16">
+
+    <StackPanel Spacing="3" VerticalAlignment="Center">
+      <TextBlock
+        FontSize="22"
+        FontWeight="Bold"
+        Foreground="{DynamicResource ForegroundBrush}"
+        HorizontalAlignment="Left"
+        Text="{Binding Title}" />
+      <TextBlock
+        FontSize="11.5"
+        Foreground="{DynamicResource ForegroundTertiaryBrush}"
+        HorizontalAlignment="Left"
+        MaxWidth="560"
+        Text="{Binding Subtitle}"
+        TextTrimming="CharacterEllipsis" />
+    </StackPanel>
+
+    <StackPanel
+      Grid.Column="1"
+      Orientation="Horizontal"
+      Spacing="8"
+      VerticalAlignment="Center">
+
+      <Button
+        Classes="transparent"
+        Command="{Binding RefreshCommand}"
+        IsVisible="{Binding CanRefresh}"
+        Padding="10,5"
+        ToolTip.Tip="重新加载这一页">
+        <StackPanel Orientation="Horizontal" Spacing="6">
+          <ui:Icon
+            Foreground="{DynamicResource ForegroundSecondaryBrush}"
+            Height="13"
+            Source="{x:Static ui:IzumiIcon.ArrowClockwise}"
+            VerticalAlignment="Center"
+            Width="13" />
+          <TextBlock
+            FontSize="11.5"
+            Text="刷新"
+            VerticalAlignment="Center" />
+        </StackPanel>
+      </Button>
+    </StackPanel>
+  </Grid>
+</UserControl>

@@ -1,0 +1,85 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!--
+    这里只放 IzumiUI 没有、或者不符合本应用需求的颜色。
+
+    其余语义色一律直接用库里的资源（都在 Light / Dark 主题字典里，跟着主题变）：
+    BackgroundBrush / SurfaceBrush / SurfaceMutedBrush / SurfaceRaisedBrush / SelectBrush /
+    BorderBrush / BorderSubtleBrush / ForegroundBrush / ForegroundSecondaryBrush /
+    ForegroundTertiaryBrush / ForegroundOnBrush / SubtleBackgroundBrush / OverlayBrush / DangerBrush。
+    强调色由 IzumiTheme.PrimaryColor 派生（Primary* 一族），这里同样不定义，否则会把设置页
+    选的主题色盖死。
+
+    下面留下的三类是库确实没有的：侧栏底色、压在封面/渐变上的固定白字、装饰渐变与阴影。
+    -->
+    <ResourceDictionary.ThemeDictionaries>
+
+        <ResourceDictionary x:Key="Light">
+            <!--
+            横幅渐变必须用 DynamicResource 绑到库动态生成的 Primary* 色阶。
+            StaticResource 只在 XAML 加载时求值一次：IzumiTheme 换主题色时会把整本色阶字典
+            Remove 掉再 Add 新的，写死的那份不会跟着变。DynamicResource 才能收到资源变更通知。
+            视图侧同样用 DynamicResource 取笔刷（HeroGradientBrush / DailyGradientBrush）。
+            -->
+            <SolidColorBrush x:Key="TooltipForeground">#000000</SolidColorBrush>
+            <SolidColorBrush x:Key="DesktopLyricsHaveBeenPlayedBrush" Color="{StaticResource PrimaryColor}"></SolidColorBrush>
+            <SolidColorBrush x:Key="DesktopLyricsCreNotPlayingBrush" Color="#FFFFFF"></SolidColorBrush>
+            <LinearGradientBrush
+            EndPoint="100%,120%"
+            StartPoint="0%,0%"
+            x:Key="HeroGradientBrush">
+                <GradientStop Color="{DynamicResource PrimaryPressedColor}" Offset="0" />
+                <GradientStop Color="{DynamicResource PrimaryColor}" Offset="0.58" />
+                <GradientStop Color="{DynamicResource PrimaryColor2}" Offset="1" />
+            </LinearGradientBrush>
+
+            <LinearGradientBrush
+            EndPoint="100%,100%"
+            StartPoint="0%,0%"
+            x:Key="DailyGradientBrush">
+                <GradientStop Color="{DynamicResource PrimaryPressedColor}" Offset="0" />
+                <GradientStop Color="{DynamicResource PrimaryColor}" Offset="0.58" />
+                <GradientStop Color="{DynamicResource PrimaryColor2}" Offset="1" />
+            </LinearGradientBrush>
+        </ResourceDictionary>
+
+        <ResourceDictionary x:Key="Dark">
+            <SolidColorBrush x:Key="TooltipForeground">#FFFFFF</SolidColorBrush>
+            <SolidColorBrush x:Key="DesktopLyricsHaveBeenPlayedBrush" Color="{StaticResource PrimaryColor}"></SolidColorBrush>
+            <SolidColorBrush x:Key="DesktopLyricsCreNotPlayingBrush" Color="#FFFFFF"></SolidColorBrush>
+            <LinearGradientBrush
+            EndPoint="100%,120%"
+            StartPoint="0%,0%"
+            x:Key="HeroGradientBrush">
+                <GradientStop Color="{DynamicResource PrimaryPressedColor}" Offset="0" />
+                <GradientStop Color="{DynamicResource PrimaryColor}" Offset="0.58" />
+                <GradientStop Color="{DynamicResource PrimaryColor2}" Offset="1" />
+            </LinearGradientBrush>
+
+            <LinearGradientBrush
+            EndPoint="100%,100%"
+            StartPoint="0%,0%"
+            x:Key="DailyGradientBrush">
+                <GradientStop Color="{DynamicResource PrimaryPressedColor}" Offset="0" />
+                <GradientStop Color="{DynamicResource PrimaryColor}" Offset="0.58" />
+                <GradientStop Color="{DynamicResource PrimaryColor2}" Offset="1" />
+            </LinearGradientBrush>
+        </ResourceDictionary>
+
+    </ResourceDictionary.ThemeDictionaries>
+
+    <!--
+    下面这些不随主题变：它们只出现在自带底色的元素上（首页横幅、榜单卡片），
+    文字压在彩色渐变上，深色主题用浅色字、浅色主题也只能用浅色字，
+    所以固定成白色 + 透明度，反而比再套一层语义名安全。
+    -->
+    <SolidColorBrush x:Key="OnMediaTextBrush" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="OnMediaSubTextBrush" Color="#D0FFFFFF" />
+    <SolidColorBrush x:Key="OnMediaFaintBrush" Color="#78FFFFFF" />
+    <SolidColorBrush x:Key="HeroScrimBrush" Color="#66000000" />
+
+    <!--  卡片阴影：浅色主题下轻一点，深色主题靠边界区分，所以不做主题差异，统一用低透明黑。  -->
+    <BoxShadows x:Key="CardShadow">0 2 10 0 #14000000</BoxShadows>
+    <BoxShadows x:Key="HeroShadow">0 10 30 0 #33000000</BoxShadows>
+    <BoxShadows x:Key="PlayerShadow">0 -1 12 0 #14000000</BoxShadows>
+</ResourceDictionary>
