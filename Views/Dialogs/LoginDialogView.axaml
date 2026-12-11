@@ -1,0 +1,113 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="https://izumiui.dev"
+             xmlns:vm="using:IzumiMusic.ViewModels"
+             x:Class="IzumiMusic.Views.Dialogs.LoginDialogView"
+             x:DataType="vm:MainViewModel">
+
+    <!--
+        扫码登录弹窗的内容。
+        它本身没有开 / 关逻辑：外层是 ActionDialog，关面板、点遮罩、按 Esc 都由对话框管，
+        这里只负责把 ViewModel 上的二维码、状态文案和两个渠道的按钮画出来。
+    -->
+    <StackPanel Margin="8,4,10,6" Spacing="14">
+
+        <StackPanel Orientation="Horizontal" Spacing="12">
+            <Border
+                ClipToBounds="True"
+                CornerRadius="10"
+                Height="40"
+                VerticalAlignment="Center"
+                Width="40">
+                <Image
+                    RenderOptions.BitmapInterpolationMode="HighQuality"
+                    Source="avares://IzumiMusic/Assets/app.png"
+                    Stretch="UniformToFill" />
+            </Border>
+            <StackPanel VerticalAlignment="Center" Spacing="2">
+                <TextBlock
+                    FontSize="18"
+                    FontWeight="SemiBold"
+                    Foreground="{DynamicResource ForegroundBrush}"
+                    Text="登录 IzumiMusic" />
+                <TextBlock
+                    Classes="hint"
+                    Text="扫码后同步歌单、每日推荐与会员权益" />
+            </StackPanel>
+        </StackPanel>
+
+        <StackPanel Orientation="Horizontal" Spacing="8">
+            <Button
+                Classes="chip"
+                Classes.active="{Binding IsWeChatScanTab}"
+                Command="{Binding UseWeChatScanCommand}"
+                Content="微信扫码" />
+            <Button
+                Classes="chip"
+                Classes.active="{Binding IsQqScanTab}"
+                Command="{Binding UseQqScanCommand}"
+                Content="QQ 扫码" />
+        </StackPanel>
+
+        <Border
+            Background="#FFFFFF"
+            BorderBrush="{DynamicResource BorderBrush}"
+            BorderThickness="1"
+            CornerRadius="10"
+            Height="216"
+            HorizontalAlignment="Center"
+            Padding="10"
+            Width="216">
+            <Panel>
+                <Image Source="{Binding QrImage}" Stretch="Uniform" />
+                <StackPanel
+                    HorizontalAlignment="Center"
+                    IsVisible="{Binding IsQrLoading}"
+                    Spacing="10"
+                    VerticalAlignment="Center">
+                    <ui:ProgressRing
+                        Height="26"
+                        HorizontalAlignment="Center"
+                        IsActive="True"
+                        IsIndeterminate="True"
+                        Width="26" />
+                    <TextBlock
+                        FontSize="12"
+                        Foreground="#5A5A5A"
+                        HorizontalAlignment="Center"
+                        Text="正在申请二维码…" />
+                </StackPanel>
+            </Panel>
+        </Border>
+
+        <TextBlock
+            FontSize="12"
+            Foreground="{DynamicResource ForegroundSecondaryBrush}"
+            HorizontalAlignment="Center"
+            Text="{Binding QrStatusText}"
+            TextAlignment="Center"
+            TextWrapping="Wrap" />
+
+        <Button
+            Classes="primary"
+            Command="{Binding StartQrCommand}"
+            Content="刷新二维码"
+            HorizontalAlignment="Center"
+            IsVisible="{Binding QrNeedsRefresh}"
+            Padding="18,7" />
+
+        <TextBlock
+            FontSize="10"
+            Foreground="{DynamicResource ForegroundTertiaryBrush}"
+            Text="{Binding QrTip}"
+            TextAlignment="Center"
+            TextWrapping="Wrap" />
+
+        <TextBlock
+            FontSize="10"
+            Foreground="{DynamicResource ForegroundTertiaryBrush}"
+            Text="凭证只保存在本机 ~/.config/IzumiMusic/session.json（权限 600），退出登录即删除。"
+            TextAlignment="Center"
+            TextWrapping="Wrap" />
+    </StackPanel>
+</UserControl>
