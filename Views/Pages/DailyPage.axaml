@@ -1,0 +1,170 @@
+<UserControl
+  x:Class="IzumiMusic.Views.Pages.DailyPage"
+  x:DataType="pvm:DailyPageViewModel"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:ctl="using:IzumiMusic.Views.Controls"
+  xmlns:pvm="using:IzumiMusic.ViewModels.Pages"
+  xmlns:ui="https://izumiui.dev"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+  <!--
+    每日推荐。
+    
+    上面一张「今天的日历」抬头（日期、星期、封面），下面直接接曲目表。
+    抬头是固定高度的，列表自己滚——所以这里不能再套一层 ScrollViewer，
+    不然会出现内外两条滚动条，滚轮跑到一半卡住。
+  -->
+  <Grid RowDefinitions="Auto,*">
+
+    <Border
+      Background="{DynamicResource DailyGradientBrush}"
+      BoxShadow="{DynamicResource HeroShadow}"
+      ClipToBounds="True"
+      CornerRadius="16"
+      Grid.Row="0"
+      Height="168"
+      Margin="0,0,0,16">
+
+      <Grid ColumnDefinitions="Auto,*,Auto" Margin="26,22">
+
+        <!--  左：日历块。日期用大号数字，月份压在下面  -->
+        <Border
+          Background="#26FFFFFF"
+          BorderBrush="#33FFFFFF"
+          BorderThickness="1"
+          CornerRadius="14"
+          Height="96"
+          VerticalAlignment="Center"
+          Width="96">
+          <StackPanel
+            HorizontalAlignment="Center"
+            Spacing="0"
+            VerticalAlignment="Center">
+            <TextBlock
+              FontSize="34"
+              FontWeight="Bold"
+              Foreground="{DynamicResource OnMediaTextBrush}"
+              HorizontalAlignment="Center"
+              Text="{Binding DayNumber}" />
+            <TextBlock
+              FontSize="10.5"
+              Foreground="{DynamicResource OnMediaSubTextBrush}"
+              HorizontalAlignment="Center"
+              LetterSpacing="1.2"
+              Text="{Binding MonthText}" />
+          </StackPanel>
+        </Border>
+
+        <!--  中：标题 + 说明 + 按钮  -->
+        <StackPanel
+          Grid.Column="1"
+          Margin="20,0,16,0"
+          Spacing="7"
+          VerticalAlignment="Center">
+          <Border
+            Background="#26FFFFFF"
+            CornerRadius="9"
+            HorizontalAlignment="Left"
+            Padding="9,2">
+            <TextBlock
+              FontSize="9.5"
+              FontWeight="SemiBold"
+              Foreground="{DynamicResource OnMediaTextBrush}"
+              LetterSpacing="1.4"
+              Text="{Binding HeroKicker}" />
+          </Border>
+
+          <TextBlock
+            FontSize="22"
+            FontWeight="Bold"
+            Foreground="{DynamicResource OnMediaTextBrush}"
+            Text="每日推荐" />
+
+          <TextBlock
+            FontSize="11.5"
+            Foreground="{DynamicResource OnMediaSubTextBrush}"
+            HorizontalAlignment="Left"
+            MaxWidth="560"
+            Text="{Binding HeroMeta}"
+            TextWrapping="Wrap" />
+
+          <StackPanel
+            Margin="0,2,0,0"
+            Orientation="Horizontal"
+            Spacing="10">
+            <Button
+              Classes="primary"
+              Command="{Binding PlayAllCommand}"
+              CornerRadius="99"
+              Foreground="{DynamicResource OnMediaTextBrush}"
+              IsVisible="{Binding IsLoggedIn}"
+              Padding="16,6"
+              Width="100">
+              <StackPanel Orientation="Horizontal" Spacing="7">
+                <ui:Icon
+                  Height="12"
+                  Source="{x:Static ui:IzumiIcon.Play}"
+                  VerticalAlignment="Center"
+                  Width="12" />
+                <TextBlock
+                  FontSize="12"
+                  Text="播放全部"
+                  VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+            <Button
+              Classes="onMedia"
+              Command="{Binding RefreshDailyCommand}"
+              IsVisible="{Binding IsLoggedIn}"
+              Width="100">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <ui:Icon
+                  Foreground="{DynamicResource OnMediaTextBrush}"
+                  Height="13"
+                  Source="{x:Static ui:IzumiIcon.ArrowClockwise}"
+                  VerticalAlignment="Center"
+                  Width="13" />
+                <TextBlock
+                  FontSize="12"
+                  Text="刷新"
+                  VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+            <Button
+              Classes="onMedia"
+              Command="{Binding OpenLoginCommand}"
+              Content="登录后查看"
+              IsVisible="{Binding !IsLoggedIn}" />
+          </StackPanel>
+        </StackPanel>
+
+        <!--  右：当天第一首的封面  -->
+        <Border
+          Background="#33FFFFFF"
+          BoxShadow="{DynamicResource HeroShadow}"
+          ClipToBounds="True"
+          CornerRadius="12"
+          Grid.Column="2"
+          Height="128"
+          VerticalAlignment="Center"
+          Width="128">
+          <Panel>
+            <ui:Icon
+              Foreground="{DynamicResource OnMediaFaintBrush}"
+              Height="38"
+              HorizontalAlignment="Center"
+              Source="{x:Static ui:IzumiIcon.Music}"
+              VerticalAlignment="Center"
+              Width="38" />
+            <Image
+              IsVisible="{Binding HasHeroCover}"
+              Source="{Binding HeroCover}"
+              Stretch="UniformToFill" />
+          </Panel>
+        </Border>
+      </Grid>
+    </Border>
+
+    <ctl:TrackList Grid.Row="1" Margin="0,0,0,10" />
+  </Grid>
+</UserControl>

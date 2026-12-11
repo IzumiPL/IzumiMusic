@@ -1,0 +1,512 @@
+<UserControl
+  x:Class="IzumiMusic.Views.Pages.HomePage"
+  x:DataType="pvm:HomePageViewModel"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:models="using:IzumiMusic.Models"
+  xmlns:pvm="using:IzumiMusic.ViewModels.Pages"
+  xmlns:ui="https://izumiui.dev"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+  <!--
+    首页。和别的页面不同：它不是「一个列表」，而是一屏模块，整页滚动。
+    
+    这一屏**只有歌单**：抬头 → 每日推荐大卡 → 今日为你推荐 → 精选歌单 → 排行榜 → 我的歌单。
+    单曲模块（以前那行「大家都在听」）和电台横幅都搬走了：想听单曲点歌单，
+    想一首接一首地听就去电台页——两种意图挤在同一屏里只会互相抢注意力。
+    
+    「今日为你推荐」和「精选歌单」都是歌单卡，共用同一份 DataTemplate——
+    两段只是数据来源不同（推荐流 / 歌单广场），样子没必要写两遍。
+    
+    卡片封面走 DiscoverCard.Cover（按 300 解码），列表行那份 72px 的小图摊到 142 会糊。
+  -->
+  <UserControl.Resources>
+    <DataTemplate x:DataType="models:DiscoverCard" x:Key="PlaylistCard">
+      <Button
+        Classes="card"
+        Command="{Binding $parent[UserControl].((pvm:HomePageViewModel)DataContext).OpenDiscoverCommand}"
+        CommandParameter="{Binding}"
+        Margin="0,0,14,6"
+        ToolTip.Tip="{Binding Name}">
+        <StackPanel Spacing="7" Width="142">
+          <Border
+            Background="{DynamicResource SurfaceMutedBrush}"
+            ClipToBounds="True"
+            CornerRadius="10"
+            Height="142"
+            Width="142">
+            <Panel>
+              <ui:Icon
+                Foreground="{DynamicResource ForegroundTertiaryBrush}"
+                Height="34"
+                HorizontalAlignment="Center"
+                Source="{x:Static ui:IzumiIcon.Album}"
+                VerticalAlignment="Center"
+                Width="34" />
+              <Image
+                IsVisible="{Binding HasCover}"
+                Source="{Binding Cover}"
+                Stretch="UniformToFill" />
+              <Panel Classes="cardPlay">
+                <Border Background="#59000000" />
+                <Border
+                  Background="{DynamicResource PrimaryBrush}"
+                  CornerRadius="20"
+                  Height="40"
+                  HorizontalAlignment="Center"
+                  VerticalAlignment="Center"
+                  Width="40">
+                  <ui:Icon
+                    Foreground="{DynamicResource ForegroundOnBrush}"
+                    Height="16"
+                    HorizontalAlignment="Center"
+                    Source="{x:Static ui:IzumiIcon.Play}"
+                    VerticalAlignment="Center"
+                    Width="16" />
+                </Border>
+              </Panel>
+              <!--  播放量压在封面右下角，和歌单名分开，扫一眼就知道热不热  -->
+              <Border
+                Background="#66000000"
+                CornerRadius="4"
+                HorizontalAlignment="Right"
+                IsVisible="{Binding HasCover}"
+                Margin="6"
+                Padding="5,2"
+                VerticalAlignment="Top">
+                <StackPanel Orientation="Horizontal" Spacing="4">
+                  <PathIcon
+                    Data="{x:Static ui:IzumiIcon.Headphone}"
+                    Foreground="{DynamicResource OnMediaTextBrush}"
+                    Height="8"
+                    Width="8" />
+                  <TextBlock
+                    FontSize="9"
+                    Foreground="{DynamicResource OnMediaTextBrush}"
+                    Text="{Binding PlayText}"
+                    VerticalAlignment="Center" />
+                </StackPanel>
+              </Border>
+            </Panel>
+          </Border>
+          <TextBlock
+            FontSize="12.5"
+            Foreground="{DynamicResource ForegroundBrush}"
+            Text="{Binding Name}"
+            TextTrimming="CharacterEllipsis" />
+          <TextBlock
+            FontSize="10.5"
+            Foreground="{DynamicResource ForegroundTertiaryBrush}"
+            Text="{Binding Caption}"
+            TextTrimming="CharacterEllipsis" />
+        </StackPanel>
+      </Button>
+    </DataTemplate>
+  </UserControl.Resources>
+
+  <Panel>
+
+    <ui:SmoothScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+      <StackPanel Margin="0,0,6,8" Spacing="24">
+
+        <!--  ============ 抬头：问候 + 日期 + 换一批 ============  -->
+        <Grid ColumnDefinitions="*,Auto">
+          <StackPanel
+            Grid.Column="0"
+            Spacing="4"
+            VerticalAlignment="Center">
+            <TextBlock
+              FontSize="24"
+              FontWeight="Bold"
+              Foreground="{DynamicResource ForegroundBrush}"
+              Text="{Binding GreetingText}"
+              TextTrimming="CharacterEllipsis" />
+            <TextBlock
+              FontSize="11.5"
+              Foreground="{DynamicResource ForegroundTertiaryBrush}"
+              Text="{Binding DateText}" />
+          </StackPanel>
+          <Button
+            Classes="pill"
+            Command="{Binding ShuffleCommand}"
+            Grid.Column="1"
+            ToolTip.Tip="换一批歌单">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <ui:Icon
+                Height="13"
+                Source="{x:Static ui:IzumiIcon.ArrowClockwise}"
+                VerticalAlignment="Center"
+                Width="13" />
+              <TextBlock
+                FontSize="12"
+                Text="换一批"
+                VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+        </Grid>
+
+        <!--  ============ 每日推荐 ============  -->
+        <Border
+          Background="{DynamicResource DailyGradientBrush}"
+          BoxShadow="{DynamicResource HeroShadow}"
+          ClipToBounds="True"
+          CornerRadius="18"
+          Height="176">
+          <Grid ColumnDefinitions="Auto,*,Auto" Margin="28,22">
+
+            <!--  左：日历块。日期用大号数字，月份压在下面  -->
+            <Border
+              Background="#26FFFFFF"
+              BorderBrush="#33FFFFFF"
+              BorderThickness="1"
+              CornerRadius="14"
+              Height="96"
+              VerticalAlignment="Center"
+              Width="96">
+              <StackPanel
+                HorizontalAlignment="Center"
+                Spacing="0"
+                VerticalAlignment="Center">
+                <TextBlock
+                  FontSize="34"
+                  FontWeight="Bold"
+                  Foreground="{DynamicResource OnMediaTextBrush}"
+                  HorizontalAlignment="Center"
+                  Text="{Binding DayNumber}" />
+                <TextBlock
+                  FontSize="10.5"
+                  Foreground="{DynamicResource OnMediaSubTextBrush}"
+                  HorizontalAlignment="Center"
+                  LetterSpacing="1.2"
+                  Text="{Binding MonthText}" />
+              </StackPanel>
+            </Border>
+
+            <!--  中：标题 + 说明 + 入口  -->
+            <StackPanel
+              Grid.Column="1"
+              Margin="20,0,16,0"
+              Spacing="7"
+              VerticalAlignment="Center">
+              <Border
+                Background="#26FFFFFF"
+                CornerRadius="9"
+                HorizontalAlignment="Left"
+                Padding="9,2">
+                <TextBlock
+                  FontSize="9.5"
+                  FontWeight="SemiBold"
+                  Foreground="{DynamicResource OnMediaTextBrush}"
+                  LetterSpacing="1.4"
+                  Text="DAILY 30" />
+              </Border>
+
+              <TextBlock
+                FontSize="22"
+                FontWeight="Bold"
+                Foreground="{DynamicResource OnMediaTextBrush}"
+                Text="每日推荐" />
+
+              <TextBlock
+                FontSize="11.5"
+                Foreground="{DynamicResource OnMediaSubTextBrush}"
+                HorizontalAlignment="Left"
+                MaxWidth="560"
+                Text="{Binding DailyMeta}"
+                TextWrapping="Wrap" />
+
+              <Button
+                Classes="primary"
+                Command="{Binding OpenDailyCommand}"
+                CornerRadius="99"
+                Foreground="{DynamicResource OnMediaTextBrush}"
+                HorizontalAlignment="Left"
+                Margin="0,2,0,0"
+                Padding="16,7">
+                <StackPanel Orientation="Horizontal" Spacing="7">
+                  <ui:Icon
+                    Height="12"
+                    Source="{x:Static ui:IzumiIcon.Calendar}"
+                    VerticalAlignment="Center"
+                    Width="12" />
+                  <TextBlock
+                    FontSize="12"
+                    Text="查看今天的 30 首"
+                    VerticalAlignment="Center" />
+                </StackPanel>
+              </Button>
+            </StackPanel>
+
+            <!--  右：当天第一首的封面（日推页拉过就有，没拉过留图标）  -->
+            <Border
+              Background="#33FFFFFF"
+              BoxShadow="{DynamicResource HeroShadow}"
+              ClipToBounds="True"
+              CornerRadius="12"
+              Grid.Column="2"
+              Height="148"
+              VerticalAlignment="Center"
+              Width="148">
+              <Panel>
+                <ui:Icon
+                  Foreground="{DynamicResource OnMediaFaintBrush}"
+                  Height="36"
+                  HorizontalAlignment="Center"
+                  Source="{x:Static ui:IzumiIcon.Music}"
+                  VerticalAlignment="Center"
+                  Width="36" />
+                <Image
+                  IsVisible="{Binding Shell.DailyPage.HasHeroCover}"
+                  Source="{Binding Shell.DailyPage.HeroCover}"
+                  Stretch="UniformToFill" />
+              </Panel>
+            </Border>
+          </Grid>
+        </Border>
+
+        <!--  ============ 今日为你推荐（推荐流里的歌单） ============  -->
+        <StackPanel IsVisible="{Binding HasForYou}" Spacing="10">
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel
+              Grid.Column="0"
+              Orientation="Horizontal"
+              Spacing="8"
+              VerticalAlignment="Center">
+              <Rectangle
+                Fill="{DynamicResource PrimaryBrush}"
+                Height="14"
+                RadiusX="2"
+                RadiusY="2"
+                Width="3" />
+              <TextBlock Classes="section" Text="今日为你推荐" />
+            </StackPanel>
+            <!--  换一批只在抬头有一处：两个模块一起换，省得用户以为能单独换某一行  -->
+          </Grid>
+
+          <ItemsControl ItemTemplate="{StaticResource PlaylistCard}" ItemsSource="{Binding ForYou}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <WrapPanel Orientation="Horizontal" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+          </ItemsControl>
+        </StackPanel>
+
+        <!--  ============ 精选歌单（歌单广场） ============  -->
+        <StackPanel IsVisible="{Binding HasDiscover}" Spacing="10">
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel
+              Grid.Column="0"
+              Orientation="Horizontal"
+              Spacing="8"
+              VerticalAlignment="Center">
+              <Rectangle
+                Fill="{DynamicResource PrimaryBrush}"
+                Height="14"
+                RadiusX="2"
+                RadiusY="2"
+                Width="3" />
+              <TextBlock Classes="section" Text="精选歌单" />
+            </StackPanel>
+            <Button
+              Classes="link"
+              Command="{Binding OpenPlaylistsCommand}"
+              Content="歌单广场"
+              Grid.Column="1"
+              IsVisible="False" />
+          </Grid>
+
+          <ItemsControl ItemTemplate="{StaticResource PlaylistCard}" ItemsSource="{Binding Discover}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <WrapPanel Orientation="Horizontal" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+          </ItemsControl>
+        </StackPanel>
+
+        <!--  ============ 排行榜 ============  -->
+        <StackPanel Spacing="10">
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel
+              Grid.Column="0"
+              Orientation="Horizontal"
+              Spacing="8"
+              VerticalAlignment="Center">
+              <Rectangle
+                Fill="{DynamicResource PrimaryBrush}"
+                Height="14"
+                RadiusX="2"
+                RadiusY="2"
+                Width="3" />
+              <TextBlock Classes="section" Text="排行榜" />
+            </StackPanel>
+            <Button
+              Classes="link"
+              Command="{Binding OpenToplistCommand}"
+              Content="全部榜单"
+              Grid.Column="1" />
+          </Grid>
+
+          <ItemsControl ItemsSource="{Binding Charts}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <UniformGrid Columns="4" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="models:ChartCard">
+                <Button
+                  Classes="tile"
+                  Command="{Binding $parent[UserControl].((pvm:HomePageViewModel)DataContext).OpenChartCommand}"
+                  CommandParameter="{Binding}"
+                  Height="104"
+                  Margin="0,0,12,0"
+                  ToolTip.Tip="{Binding Name}">
+                  <Border
+                    Background="{Binding Backdrop}"
+                    ClipToBounds="True"
+                    CornerRadius="14"
+                    Padding="16,12">
+                    <Panel>
+                      <TextBlock
+                        FontSize="44"
+                        FontWeight="Bold"
+                        Foreground="#33FFFFFF"
+                        HorizontalAlignment="Right"
+                        Text="{Binding Badge}"
+                        VerticalAlignment="Bottom" />
+                      <StackPanel Spacing="3" VerticalAlignment="Center">
+                        <TextBlock
+                          FontSize="15"
+                          FontWeight="SemiBold"
+                          Foreground="{DynamicResource OnMediaTextBrush}"
+                          Text="{Binding Name}" />
+                        <TextBlock
+                          FontSize="10.5"
+                          Foreground="{DynamicResource OnMediaSubTextBrush}"
+                          Text="{Binding Caption}" />
+                      </StackPanel>
+                    </Panel>
+                  </Border>
+                </Button>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+
+        <!--  ============ 我的歌单（登录后才有） ============  -->
+        <StackPanel IsVisible="{Binding HasPlaylists}" Spacing="10">
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel
+              Grid.Column="0"
+              Orientation="Horizontal"
+              Spacing="8"
+              VerticalAlignment="Center">
+              <Rectangle
+                Fill="{DynamicResource PrimaryBrush}"
+                Height="14"
+                RadiusX="2"
+                RadiusY="2"
+                Width="3" />
+              <TextBlock Classes="section" Text="我的歌单" />
+            </StackPanel>
+            <Button
+              Classes="link"
+              Command="{Binding OpenPlaylistsCommand}"
+              Content="管理歌单"
+              Grid.Column="1" />
+          </Grid>
+
+          <ItemsControl ItemsSource="{Binding Playlists}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <WrapPanel Orientation="Horizontal" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="models:PlaylistRow">
+                <Button
+                  Classes="card"
+                  Command="{Binding $parent[UserControl].((pvm:HomePageViewModel)DataContext).OpenPlaylistCommand}"
+                  CommandParameter="{Binding}"
+                  Margin="0,0,14,6"
+                  ToolTip.Tip="{Binding Name}">
+                  <StackPanel Spacing="7" Width="142">
+                    <Border
+                      Background="{DynamicResource SurfaceMutedBrush}"
+                      ClipToBounds="True"
+                      CornerRadius="10"
+                      Height="142"
+                      Width="142">
+                      <Panel>
+                        <ui:Icon
+                          Foreground="{DynamicResource ForegroundTertiaryBrush}"
+                          Height="34"
+                          HorizontalAlignment="Center"
+                          Source="{x:Static ui:IzumiIcon.Album}"
+                          VerticalAlignment="Center"
+                          Width="34" />
+                        <Image
+                          IsVisible="{Binding HasCover}"
+                          Source="{Binding Cover}"
+                          Stretch="UniformToFill" />
+                        <Border
+                          Background="#59000000"
+                          IsVisible="{Binding IsFavorite}"
+                          VerticalAlignment="Bottom">
+                          <TextBlock
+                            FontSize="10"
+                            Foreground="White"
+                            HorizontalAlignment="Center"
+                            Margin="0,3"
+                            Text="我喜欢" />
+                        </Border>
+                      </Panel>
+                    </Border>
+                    <TextBlock
+                      FontSize="12.5"
+                      Foreground="{DynamicResource ForegroundBrush}"
+                      Text="{Binding Name}"
+                      TextTrimming="CharacterEllipsis" />
+                    <TextBlock
+                      FontSize="10.5"
+                      Foreground="{DynamicResource ForegroundTertiaryBrush}"
+                      Text="{Binding CountText}" />
+                  </StackPanel>
+                </Button>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+
+        <!--  未登录时的歌单引导：登录成功后这块就没意义了，直接收起来  -->
+        <ui:SettingCard
+          Description="登录后这里的推荐会按你的口味来，歌单、每日推荐和会员权益也一起接上"
+          Header="同步你的音乐"
+          IsVisible="{Binding !IsLoggedIn}"
+          x:Name="LoginGate">
+          <Button
+            Classes="primary"
+            Command="{Binding OpenLoginCommand}"
+            Content="扫码登录"
+            Grid.Column="1"
+            VerticalAlignment="Center" />
+        </ui:SettingCard>
+      </StackPanel>
+    </ui:SmoothScrollViewer>
+
+    <!--
+      加载中由外壳那层遮罩统一盖住整页，这里只留空状态文案；
+      以前右上角那颗小胶囊会把已经看到的内容露在底下，和「加载完才显示内容」的约定冲突。
+    -->
+    <TextBlock
+      Classes="hint"
+      HorizontalAlignment="Center"
+      IsVisible="{Binding IsEmptyVisible}"
+      MaxWidth="420"
+      Text="{Binding EmptyText}"
+      TextAlignment="Center"
+      TextWrapping="Wrap"
+      VerticalAlignment="Center" />
+  </Panel>
+</UserControl>

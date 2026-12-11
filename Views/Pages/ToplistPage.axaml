@@ -1,0 +1,53 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ctl="using:IzumiMusic.Views.Controls"
+             xmlns:models="using:IzumiMusic.Models"
+             xmlns:pvm="using:IzumiMusic.ViewModels.Pages"
+             xmlns:ui="https://izumiui.dev"
+             x:Class="IzumiMusic.Views.Pages.ToplistPage"
+             x:DataType="pvm:ToplistPageViewModel">
+
+    <!--
+        排行榜页：一排榜单胶囊 + 列表。
+        胶囊放在一条横向滚动条里而不是 WrapPanel：榜有九个，换行会把列表往下顶一行，
+        横向滚动既能一眼看全，也不会跳高度。
+    -->
+    <Grid RowDefinitions="Auto,Auto,*">
+
+        <ctl:PageHeader Grid.Row="0" />
+
+        <Border
+            Classes="card"
+            Grid.Row="1"
+            Margin="0,0,0,12"
+            Padding="10,6">
+            <ScrollViewer
+                HorizontalScrollBarVisibility="Auto"
+                VerticalScrollBarVisibility="Disabled">
+                <ItemsControl ItemsSource="{Binding Toplists}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Orientation="Horizontal" Spacing="6" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="models:ToplistRow">
+                            <Button
+                                Classes="chip"
+                                Classes.active="{Binding IsSelected}"
+                                Command="{Binding $parent[UserControl].((pvm:ToplistPageViewModel)DataContext).SelectToplistCommand}"
+                                CommandParameter="{Binding}"
+                                ToolTip.Tip="{Binding Caption}">
+                                <TextBlock
+                                    FontSize="12"
+                                    Text="{Binding Name}" />
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+        </Border>
+
+        <ctl:TrackList Grid.Row="2" Margin="0,0,0,10" />
+    </Grid>
+</UserControl>
