@@ -56,6 +56,8 @@ public sealed partial class PlaylistsPageViewModel : PageViewModel
     public override string GateText => "登录后读取你在 QQ 音乐里的歌单";
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Subtitle))]
+    [NotifyPropertyChangedFor(nameof(HasSelectedPlaylist))]
     public partial PlaylistRow? SelectedPlaylist { get; set; }
 
     /// <summary>换封面是一次上传加一次写接口, 期间别让用户连点。</summary>
@@ -63,12 +65,6 @@ public sealed partial class PlaylistsPageViewModel : PageViewModel
     public partial bool IsCoverBusy { get; set; }
 
     public bool HasSelectedPlaylist => SelectedPlaylist is not null;
-
-    partial void OnSelectedPlaylistChanged(PlaylistRow? value)
-    {
-        OnPropertyChanged(nameof(Subtitle));
-        OnPropertyChanged(nameof(HasSelectedPlaylist));
-    }
 
     public override async Task LoadAsync(bool force = false)
     {

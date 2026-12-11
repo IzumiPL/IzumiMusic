@@ -42,12 +42,6 @@ public partial class MainViewModel
         ? Lyrics[CurrentLyricIndex + 1].Text
         : "";
 
-    partial void OnNowPlayingTitleChanged(string value)
-    {
-        OnPropertyChanged(nameof(CurrentLyricText));
-        OnPropertyChanged(nameof(NextLyricText));
-    }
-
     // ---------------------------------------------------------------- 窗口开关
 
     /// <summary>

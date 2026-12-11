@@ -372,7 +372,7 @@ public sealed partial class SettingsPageViewModel : PageViewModel
 
     private void UpdateDesktopLyricsPosition(string value)
     {
-        Shell?.DesktopLyricsPosition = value switch
+        Shell.DesktopLyricsPosition = value switch
         {
             "顶部" => DesktopLyricsPosition.Top,
             "顶部左侧" => DesktopLyricsPosition.TopLeft,
@@ -816,7 +816,7 @@ public sealed partial class SettingsPageViewModel : PageViewModel
 
     private static int Pick(string[] values, string current)
     {
-        var index = System.Array.IndexOf(values, current);
+        var index = Array.IndexOf(values, current);
         return index < 0 ? 0 : index;
     }
 }

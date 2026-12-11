@@ -209,6 +209,6 @@ public partial class MainViewModel
         }
 
         Query = keyword;
-        await SearchAsync();
+        await SearchAsync("");
     }
 }

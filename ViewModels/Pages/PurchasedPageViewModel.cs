@@ -42,6 +42,9 @@ public sealed partial class PurchasedPageViewModel : PageViewModel
     public ObservableCollection<AlbumCard> Albums { get; } = [];
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsSongTab))]
+    [NotifyPropertyChangedFor(nameof(Subtitle))]
+    [NotifyPropertyChangedFor(nameof(AlbumEmptyVisible))]
     public partial bool IsAlbumTab { get; set; }
 
     public bool IsSongTab => !IsAlbumTab;
@@ -66,13 +69,6 @@ public sealed partial class PurchasedPageViewModel : PageViewModel
                 _=LoadAlbumsAsync(force: false);
                 break;
         }
-    }
-
-    partial void OnIsAlbumTabChanged(bool value)
-    {
-        OnPropertyChanged(nameof(IsSongTab));
-        OnPropertyChanged(nameof(Subtitle));
-        OnPropertyChanged(nameof(AlbumEmptyVisible));
     }
 
     public override async Task LoadAsync(bool force = false)

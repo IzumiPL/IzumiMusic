@@ -76,6 +76,8 @@ public partial class MainViewModel
     public Geometry LikedData => IsCurrentLiked ? IzumiIcon.HeartFill : IzumiIcon.Heart;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CurrentLyricText))]
+    [NotifyPropertyChangedFor(nameof(NextLyricText))]
     public partial string NowPlayingTitle { get; set; } = "未在播放";
 
     [ObservableProperty]
@@ -768,14 +770,13 @@ public partial class MainViewModel
 
     protected void RegisterGlobalShortcutKey()
     {
+        // TODO: 暂时只能使用固定快捷键...
         var isLinux = OperatingSystem.IsLinux();
         _=GlobalShortcutKeyService.KeySubscriber
             .Register(
                 isLinux ? new Shortcut(KeyCode.VcLeft, EventMask.Ctrl | EventMask.Shift) : new Shortcut(KeyCode.VcLeft, EventMask.Ctrl | EventMask.Alt),
                 _ => Dispatcher.UIThread.InvokeAsync(PrevTrackAsync))
             .Register(
-                // 上一首 / 下一首：Linux 用 Ctrl+Shift+←/→。这里原来两处都写了 VcLeft，
-                // 后注册的把先注册的顶掉，等于只有「上一首」能用。
                 isLinux ? new Shortcut(KeyCode.VcRight, EventMask.Ctrl | EventMask.Shift) : new Shortcut(KeyCode.VcRight, EventMask.Ctrl | EventMask.Alt),
                 _ => Dispatcher.UIThread.InvokeAsync(NextTrackAsync))
             .Register(

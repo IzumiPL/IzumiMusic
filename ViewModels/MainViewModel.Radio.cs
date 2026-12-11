@@ -50,9 +50,8 @@ public partial class MainViewModel
 
     /// <summary>电台模式开着的时候，播到队尾会自动续，而不是回绕到第一首。</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(RadioTip))]
     public partial bool IsRadioMode { get; set; }
-
-    partial void OnIsRadioModeChanged(bool value) => OnPropertyChanged(nameof(RadioTip));
 
     public string RadioTip => IsRadioMode ? "无限电台" : "";
 

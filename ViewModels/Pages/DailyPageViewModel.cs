@@ -63,11 +63,10 @@ public sealed partial class DailyPageViewModel : PageViewModel
 
     /// <summary>抬头右侧的大封面：取当天第一首的封面。</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasHeroCover))]
     public partial Bitmap? HeroCover { get; set; }
 
     public bool HasHeroCover => HeroCover is not null;
-
-    partial void OnHeroCoverChanged(Bitmap? value) => OnPropertyChanged(nameof(HasHeroCover));
 
     // ---------------------------------------------------------------- 加载
 

@@ -87,10 +87,11 @@
         Grid.Column="1"
         HorizontalAlignment="Stretch"
         MaxWidth="360"
+        Text="{Binding Query}"
+        IsReturnSearch="True"
         Name="SearchTextBox"
         PlaceholderText="搜索音乐"
         SearchCommand="{Binding SearchCommand}"
-        Text="{Binding Query}"
         VerticalAlignment="Center" />
     </Grid>
   </ui:IzumiWindow.TitleBarContent>

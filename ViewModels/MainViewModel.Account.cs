@@ -6,7 +6,6 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using IzumiMusic.Services;
 using IzumiMusic.Services.QQMusic;
-using IzumiMusic.Models;
 
 namespace IzumiMusic.ViewModels;
 
@@ -18,13 +17,9 @@ public partial class MainViewModel
     public partial bool IsLoginOpen { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanAddPlaylist))]
+    [NotifyPropertyChangedFor(nameof(SelectedPlaylist))]
     public partial bool IsLoggedIn { get; set; }
-
-    partial void OnIsLoggedInChanged(bool value)
-    {
-        OnPropertyChanged(nameof(CanAddPlaylist));
-        OnPropertyChanged(nameof(SelectedPlaylist));
-    }
 
     /// <summary>左下角显示的名字：登录后是昵称，未登录时是引导文案。</summary>
     [ObservableProperty]
@@ -43,6 +38,7 @@ public partial class MainViewModel
 
     /// <summary>账号头像。拿不到时界面用首字母圆形占位。</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasAvatarImage))]
     public partial Bitmap? AvatarImage { get; set; }
 
     public bool HasAvatarImage => AvatarImage is not null;
@@ -53,8 +49,6 @@ public partial class MainViewModel
 
     /// <summary>补昵称只针对「这一轮登录」试一次，失败后不跟着每次 ApplyAccount 重来。</summary>
     private string _profileTriedUin = "";
-
-    partial void OnAvatarImageChanged(Bitmap? value) => OnPropertyChanged(nameof(HasAvatarImage));
 
     /// <summary>
     /// 把当前登录态同步到界面。侧栏用户卡片、设置页都读这几个属性，

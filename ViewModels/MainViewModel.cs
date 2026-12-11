@@ -1,8 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
-using System.Linq;
-using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -125,16 +123,12 @@ public partial class MainViewModel : ViewModelBase, IDisposable
 
     /// <summary>当前页面。绑定给 <c>StackContent.Content</c>，换对象就是一次转场。</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SelectedPlaylist))]
+    [NotifyPropertyChangedFor(nameof(IsSettingsPage))]
+    [NotifyPropertyChangedFor(nameof(IsPlaylistsPage))]
+    [NotifyPropertyChangedFor(nameof(HasSelectedPlaylist))]
+    [NotifyPropertyChangedFor(nameof(NavKey))]
     public partial PageViewModel CurrentPage { get; set; }
-
-    partial void OnCurrentPageChanged(PageViewModel value)
-    {
-        OnPropertyChanged(nameof(SelectedPlaylist));
-        OnPropertyChanged(nameof(IsSettingsPage));
-        OnPropertyChanged(nameof(IsPlaylistsPage));
-        OnPropertyChanged(nameof(HasSelectedPlaylist));
-        OnPropertyChanged(nameof(NavKey));
-    }
 
     /// <summary>
     /// 换页时把原来那一页记进返回栈。
@@ -474,14 +468,11 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     }
 
     // ---------------------------------------------------------------- 搜索
-
     [ObservableProperty]
     public partial string Query { get; set; }
 
-    partial void OnQueryChanged(string value) => SearchPage.NotifyQueryChanged();
-
     [RelayCommand]
-    private async Task SearchAsync()
+    private async Task SearchAsync(string? _)
     {
         if (string.IsNullOrWhiteSpace(Query))
             return;

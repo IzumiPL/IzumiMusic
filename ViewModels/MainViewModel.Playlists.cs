@@ -4,7 +4,6 @@ using System.Threading.Tasks;
 using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using IzumiMusic.Models;
 using IzumiMusic.Services;
 using IzumiMusic.Services.QQMusic;
 
@@ -27,14 +26,13 @@ public partial class MainViewModel
     public partial string NewPlaylistName { get; set; } = "";
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasPlaylistError))]
     public partial string PlaylistError { get; set; } = "";
 
     [ObservableProperty]
     public partial bool IsCreatingPlaylist { get; set; }
 
     public bool HasPlaylistError => PlaylistError.Length > 0;
-
-    partial void OnPlaylistErrorChanged(string value) => OnPropertyChanged(nameof(HasPlaylistError));
 
     /// <summary>
     /// 新建歌单时挑的那张封面。
@@ -164,6 +162,7 @@ public partial class MainViewModel
     public partial string RenameText { get; set; } = "";
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasRenameError))]
     public partial string RenameError { get; set; } = "";
 
     [ObservableProperty]
@@ -172,8 +171,6 @@ public partial class MainViewModel
     public bool HasRenameError => RenameError.Length > 0;
 
     public string RenameTitle => $"重命名「{PlaylistsPage.SelectedPlaylist?.Name}」";
-
-    partial void OnRenameErrorChanged(string value) => OnPropertyChanged(nameof(HasRenameError));
 
     partial void OnIsRenameOpenChanged(bool value)
     {

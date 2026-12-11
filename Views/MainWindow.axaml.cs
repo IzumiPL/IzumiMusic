@@ -15,6 +15,7 @@ using Avalonia.Platform;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.Input;
+using CommunityToolkit.Mvvm.Messaging;
 using IzumiMusic.Models;
 using IzumiMusic.Services;
 using IzumiMusic.ViewModels;
