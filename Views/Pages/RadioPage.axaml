@@ -1,0 +1,191 @@
+<UserControl
+  x:Class="IzumiMusic.Views.Pages.RadioPage"
+  x:DataType="pvm:RadioPageViewModel"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:pvm="using:IzumiMusic.ViewModels.Pages"
+  xmlns:ui="https://izumiui.dev"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+  <!--
+    电台。
+    
+    一屏一张「正在放」的大卡，队列只在右侧播放列表抽屉里——这一页不铺曲目表。
+    列表铺在这儿的时候，用户看到的是一串还没听的歌，反而看不到正在放的那首；
+    想翻队列点卡片上的「播放列表」，抽屉里那份才是完整队列，而且会跟着电台一直往后长。
+  -->
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+    <StackPanel Margin="0,0,0,28" Spacing="16">
+
+      <!--  抬头：标题 + 一句话说明  -->
+      <StackPanel Spacing="3">
+        <TextBlock
+          FontSize="24"
+          FontWeight="Bold"
+          Foreground="{DynamicResource ForegroundBrush}"
+          Text="电台" />
+        <TextBlock
+          FontSize="12"
+          Foreground="{DynamicResource ForegroundTertiaryBrush}"
+          Text="无尽推荐 · 按你的口味一首接一首，听到哪儿补到哪儿" />
+      </StackPanel>
+
+      <Border
+        Background="{DynamicResource HeroGradientBrush}"
+        BoxShadow="{DynamicResource HeroShadow}"
+        ClipToBounds="True"
+        CornerRadius="22"
+        Height="320">
+        <Grid
+          ColumnDefinitions="Auto,*"
+          ColumnSpacing="34"
+          Margin="36,30">
+
+          <!--  两个半透明圆只做体积感，不参与布局，也不吃指针  -->
+          <Panel Grid.ColumnSpan="2" IsHitTestVisible="False">
+            <Ellipse
+              Fill="#12FFFFFF"
+              Height="320"
+              HorizontalAlignment="Right"
+              Margin="0,-140,-70,0"
+              VerticalAlignment="Top"
+              Width="320" />
+            <Ellipse
+              Fill="#0FFFFFFF"
+              Height="180"
+              HorizontalAlignment="Right"
+              Margin="0,0,150,-120"
+              VerticalAlignment="Bottom"
+              Width="180" />
+          </Panel>
+
+          <!--
+            封面：没开台时是耳机占位，开台之后换成正在放那一首的专辑封面。
+            图是歌词页那份（720 解码），卡片要 240，缩下来够清楚。
+          -->
+          <Border
+            Background="#26FFFFFF"
+            ClipToBounds="True"
+            CornerRadius="18"
+            Grid.Column="0"
+            Height="240"
+            VerticalAlignment="Center"
+            Width="240">
+            <Panel>
+              <ui:Icon
+                Foreground="{DynamicResource OnMediaFaintBrush}"
+                Height="64"
+                HorizontalAlignment="Center"
+                IsVisible="{Binding !HasCover}"
+                Source="{x:Static ui:IzumiIcon.Headphone}"
+                VerticalAlignment="Center"
+                Width="64"
+                x:Name="RadioIdleIcon" />
+              <Image
+                IsVisible="{Binding HasCover}"
+                Source="{Binding Cover}"
+                Stretch="UniformToFill"
+                x:Name="RadioCoverImage" />
+            </Panel>
+          </Border>
+
+          <StackPanel
+            Grid.Column="1"
+            HorizontalAlignment="Left"
+            MaxWidth="620"
+            Spacing="9"
+            VerticalAlignment="Center">
+
+            <Border
+              Background="#26FFFFFF"
+              CornerRadius="9"
+              HorizontalAlignment="Left"
+              Padding="9,3">
+              <TextBlock
+                FontSize="9.5"
+                FontWeight="SemiBold"
+                Foreground="{DynamicResource OnMediaTextBrush}"
+                LetterSpacing="1.4"
+                Text="RADIO · 无尽推荐" />
+            </Border>
+
+            <TextBlock
+              FontSize="30"
+              FontWeight="Bold"
+              Foreground="{DynamicResource OnMediaTextBrush}"
+              MaxLines="2"
+              Text="{Binding TrackTitle}"
+              TextTrimming="CharacterEllipsis"
+              TextWrapping="Wrap" />
+
+            <TextBlock
+              FontSize="13"
+              Foreground="{DynamicResource OnMediaSubTextBrush}"
+              Text="{Binding TrackArtist}"
+              TextTrimming="CharacterEllipsis" />
+
+            <TextBlock
+              FontSize="11"
+              Foreground="{DynamicResource OnMediaSubTextBrush}"
+              Opacity="0.8"
+              Text="{Binding StatusLine}" />
+
+            <StackPanel
+              Margin="0,10,0,0"
+              Orientation="Horizontal"
+              Spacing="10">
+              <ui:ToolButton
+                Classes="transparent"
+                Command="{Binding ShuffleCommand}"
+                Content="{x:Static ui:IzumiIcon.ArrowClockwise}"
+                CornerRadius="99"
+                Foreground="#FFFFFF"
+                Height="48"
+                IconHeight="13"
+                IconWidth="13"
+                ToolTip.Tip="刷新"
+                Width="48" />
+              <Button
+                Background="#FFFFFF"
+                BorderBrush="Transparent"
+                BorderThickness="0"
+                Classes="no-hp"
+                Command="{Binding PrimaryCommand}"
+                CornerRadius="99"
+                Height="54"
+                ToolTip.Tip="播放 / 暂停"
+                Width="54">
+                <Panel>
+                  <ui:Icon
+                    Foreground="#121212"
+                    Height="16"
+                    IsVisible="{Binding !IsPlaying}"
+                    Margin="3,0,0,0"
+                    Source="{x:Static ui:IzumiIcon.PlaySolid}"
+                    Width="16"
+                    x:Name="RadioPlayIcon" />
+                  <ui:Icon
+                    Foreground="#121212"
+                    Height="14"
+                    IsVisible="{Binding IsPlaying}"
+                    Source="{x:Static ui:IzumiIcon.PauseBold}"
+                    Width="14"
+                    x:Name="RadioPauseIcon" />
+                </Panel>
+              </Button>
+              <ui:ToolButton
+                Classes="transparent"
+                Command="{Binding NextCommand}"
+                Content="{x:Static ui:IzumiIcon.SkipEndFill}"
+                CornerRadius="99"
+                Foreground="#FFFFFF"
+                Height="48"
+                IsVisible="{Binding HasTrack}"
+                ToolTip.Tip="下一首"
+                Width="48" />
+            </StackPanel>
+          </StackPanel>
+        </Grid>
+      </Border>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>
