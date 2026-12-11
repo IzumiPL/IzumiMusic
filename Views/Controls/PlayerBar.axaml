@@ -1,0 +1,405 @@
+<UserControl
+  x:Class="IzumiMusic.Views.Controls.PlayerBar"
+  x:DataType="vm:MainViewModel"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:ctl="using:IzumiMusic.Views.Controls"
+  xmlns:ui="https://izumiui.dev"
+  xmlns:vm="using:IzumiMusic.ViewModels"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+  <!--
+    播放条。主窗口底部和歌词页底部是同一个控件、同一份 DataContext，
+    「两边操作同一份数据」不是靠各自绑一遍属性，而是压根只有一个控件。
+    
+    底色由外层 Border 给（主窗口是 SurfaceBrush，歌词页是深色半透明），
+    所以歌词页只要在外层覆盖 Text*/Stroke* 这几个语义资源，就能变成浅字深底，
+    不用给这里加一套「明暗变体」的属性。
+  -->
+  <Grid ColumnDefinitions="*, *, *" Margin="18,0,18,0">
+
+    <!--  左：封面（歌词页入口）+ 歌名 / 歌手 + 收藏  -->
+    <Grid
+      ColumnDefinitions="Auto,*,Auto, Auto"
+      Grid.Column="0"
+      HorizontalAlignment="Left"
+      VerticalAlignment="Center">
+
+      <Button
+        Classes="card"
+        Command="{Binding ToggleLyricsCommand}"
+        Grid.Column="0"
+        PointerEntered="OnRootBorderPointerEntered"
+        PointerExited="OnRootBorderPointerExited"
+        VerticalAlignment="Center">
+        <Border
+          Background="{DynamicResource SurfaceMutedBrush}"
+          ClipToBounds="True"
+          CornerRadius="8"
+          Height="54"
+          Width="54">
+          <Panel>
+            <Border
+              Background="#60000000"
+              CornerRadius="8.3"
+              IsVisible="False"
+              Name="Mask"
+              Opacity="0"
+              ZIndex="999">
+              <Border.Transitions>
+                <Transitions>
+                  <DoubleTransition Duration="0:0:0.168" Property="Opacity" />
+                </Transitions>
+              </Border.Transitions>
+              <PathIcon
+                Data="{x:Static ui:IzumiIcon.ChevronUp}"
+                Foreground="#EFEFEF"
+                HorizontalAlignment="Center"
+                IsVisible="False"
+                Name="MaskIcon"
+                Opacity="0"
+                VerticalAlignment="Center">
+                <PathIcon.Transitions>
+                  <Transitions>
+                    <DoubleTransition Duration="0:0:0.114" Property="Opacity" />
+                  </Transitions>
+                </PathIcon.Transitions>
+              </PathIcon>
+            </Border>
+            <ui:Icon
+              Foreground="{DynamicResource ForegroundTertiaryBrush}"
+              Height="24"
+              HorizontalAlignment="Center"
+              Source="{x:Static ui:IzumiIcon.Music}"
+              VerticalAlignment="Center"
+              Width="24" />
+            <Image
+              IsVisible="{Binding HasNowPlayingCover}"
+              Source="{Binding NowPlayingCover}"
+              Stretch="UniformToFill" />
+          </Panel>
+        </Border>
+      </Button>
+
+      <StackPanel
+        Grid.Column="1"
+        Margin="12,0,0,0"
+        Spacing="4"
+        VerticalAlignment="Center">
+        <TextBlock
+          FontSize="13.5"
+          FontWeight="SemiBold"
+          Foreground="{DynamicResource ForegroundBrush}"
+          Text="{Binding NowPlayingTitle}"
+          TextTrimming="CharacterEllipsis" />
+        <StackPanel Orientation="Horizontal" Spacing="6">
+          <TextBlock
+            FontSize="11"
+            Foreground="{DynamicResource ForegroundTertiaryBrush}"
+            MaxWidth="160"
+            Text="{Binding NowPlayingArtist}"
+            TextTrimming="CharacterEllipsis" />
+          <Border
+            Background="{DynamicResource PrimarySubtleBrush}"
+            CornerRadius="3"
+            IsVisible="{Binding IsPlaying}"
+            Padding="4,0"
+            VerticalAlignment="Center">
+            <TextBlock
+              FontSize="9"
+              Foreground="{DynamicResource PrimaryBrush}"
+              Text="{Binding QualityText}" />
+          </Border>
+        </StackPanel>
+      </StackPanel>
+
+      <!--
+        收藏正在播的这首。绑的是 CurrentTrack 而不是 Selected：
+        Selected 只是「当前页面里同一首的那一行」，从首页卡片 / 电台开播后就没了，
+        按钮会跟着一起消失——之前「有些歌能收藏有些没有按钮」就是这个原因。
+        已收藏时图标转强调色（.liked），不用再叠两张图切换显隐。
+      -->
+      <ui:ToolButton
+        Classes="transparent heart"
+        Classes.liked="{Binding IsCurrentLiked}"
+        Command="{Binding ToggleLikeCurrentCommand}"
+        Content="{Binding LikedData}"
+        Foreground="{DynamicResource ForegroundSecondaryBrush}"
+        Grid.Column="2"
+        Height="32"
+        IconHeight="16"
+        IconWidth="16"
+        IsVisible="{Binding HasCurrentTrack}"
+        Margin="12,0,0,0"
+        ToolTip.Tip="{Binding LikedToolTip}"
+        Width="32" />
+
+      <ui:ToolButton
+        Classes="transparent"
+        Content="{x:Static ui:IzumiIcon.More}"
+        Foreground="{DynamicResource ForegroundSecondaryBrush}"
+        Grid.Column="3"
+        Height="32"
+        IconHeight="16"
+        IconWidth="16"
+        Margin="12,0,0,0"
+        Width="32">
+        <ui:ToolButton.Flyout>
+          <ui:IzumiMenuFlyout Placement="Top">
+            <MenuItem Header="播放MV" Width="168">
+              <MenuItem.Icon>
+                <PathIcon
+                  Data="{x:Static ui:IzumiIcon.VideoClip}"
+                  Height="12"
+                  Width="12" />
+              </MenuItem.Icon>
+            </MenuItem>
+            <Separator HorizontalAlignment="Stretch" />
+            <MenuItem Header="我喜欢">
+              <MenuItem.Icon>
+                <PathIcon
+                  Data="{x:Static ui:IzumiIcon.Heart}"
+                  Height="12"
+                  Width="12" />
+              </MenuItem.Icon>
+            </MenuItem>
+            <MenuItem Header="添加到">
+              <MenuItem.Icon>
+                <PathIcon
+                  Data="{x:Static ui:IzumiIcon.AddSquare}"
+                  Height="12"
+                  Width="12" />
+              </MenuItem.Icon>
+            </MenuItem>
+            <MenuItem Header="下载">
+              <MenuItem.Icon>
+                <PathIcon
+                  Data="{x:Static ui:IzumiIcon.Download}"
+                  Height="12"
+                  Width="12" />
+              </MenuItem.Icon>
+            </MenuItem>
+            <MenuItem Header="单曲购买">
+              <MenuItem.Icon>
+                <PathIcon
+                  Data="{x:Static ui:IzumiIcon.ShoppingCart}"
+                  Height="12"
+                  Width="12" />
+              </MenuItem.Icon>
+            </MenuItem>
+            <MenuItem Header="分享">
+              <MenuItem.Icon>
+                <PathIcon
+                  Data="{x:Static ui:IzumiIcon.Share}"
+                  Height="12"
+                  Width="12" />
+              </MenuItem.Icon>
+            </MenuItem>
+            <Separator HorizontalAlignment="Stretch" />
+            <MenuItem Header="从播放列表删除">
+              <MenuItem.Icon>
+                <PathIcon
+                  Data="{x:Static ui:IzumiIcon.Delete}"
+                  Height="12"
+                  Width="12" />
+              </MenuItem.Icon>
+            </MenuItem>
+          </ui:IzumiMenuFlyout>
+        </ui:ToolButton.Flyout>
+      </ui:ToolButton>
+    </Grid>
+
+    <!--  中：随机 / 上一首 / 播放 / 下一首 / 循环 + 进度  -->
+    <StackPanel
+      Grid.Column="1"
+      HorizontalAlignment="Center"
+      Spacing="2"
+      VerticalAlignment="Center">
+
+      <StackPanel
+        HorizontalAlignment="Center"
+        Orientation="Horizontal"
+        Spacing="6">
+
+        <Button
+          BorderBrush="Transparent"
+          Classes="mini"
+          Classes.toggle-active="{Binding IsShuffleOn}"
+          Command="{Binding ToggleShuffleCommand}"
+          ToolTip.Tip="随机播放">
+          <PathIcon
+            Data="{x:Static ui:IzumiIcon.ArrowShuffle}"
+            Height="15"
+            Width="15" />
+        </Button>
+
+        <ui:ToolButton
+          Classes="transparent icon"
+          Command="{Binding PrevTrackCommand}"
+          Content="{x:Static ui:IzumiIcon.SkipStartFill}"
+          Foreground="{DynamicResource ForegroundBrush}"
+          IconHeight="14"
+          IconWidth="14"
+          ToolTip.Tip="{Binding PrevShortcutTip}" />
+
+        <Button
+          Classes="play"
+          Command="{Binding TogglePlayCommand}"
+          ToolTip.Tip="播放 / 暂停(Ctrl+Alt+Space)">
+          <Panel>
+            <ui:Icon
+              Foreground="{DynamicResource ForegroundOnBrush}"
+              Height="16"
+              IsVisible="{Binding !IsPlaying}"
+              Margin="3,0,0,0"
+              Source="{x:Static ui:IzumiIcon.PlaySolid}"
+              Width="16" />
+            <ui:Icon
+              Foreground="{DynamicResource ForegroundOnBrush}"
+              Height="14"
+              IsVisible="{Binding IsPlaying}"
+              Source="{x:Static ui:IzumiIcon.PauseBold}"
+              Width="14" />
+          </Panel>
+        </Button>
+
+        <ui:ToolButton
+          Classes="transparent icon"
+          Command="{Binding NextTrackCommand}"
+          Content="{x:Static ui:IzumiIcon.SkipEndFill}"
+          Foreground="{DynamicResource ForegroundBrush}"
+          IconHeight="14"
+          IconWidth="14"
+          ToolTip.Tip="{Binding NextShortcutTip}" />
+
+        <!--  循环：关 / 列表循环 / 单曲循环，三态一点一档，单曲时叠一个「1」  -->
+        <Button
+          Background="{DynamicResource TransparentBackgroundBrush}"
+          BorderBrush="Transparent"
+          Classes="mini"
+          Classes.toggle-active="{Binding IsRepeatOn}"
+          Command="{Binding CycleRepeatCommand}"
+          ToolTip.Tip="{Binding RepeatTip}">
+          <Panel>
+            <ui:Icon
+              Foreground="{DynamicResource ForegroundSecondaryBrush}"
+              Height="15"
+              IsVisible="{Binding !IsRepeatOn}"
+              Source="{x:Static ui:IzumiIcon.RepeatAllOff}"
+              Width="15" />
+            <ui:Icon
+              Foreground="{DynamicResource PrimaryBrush}"
+              Height="15"
+              IsVisible="{Binding IsRepeatOn}"
+              Source="{x:Static ui:IzumiIcon.RepeatAll}"
+              Width="15" />
+            <TextBlock
+              FontSize="8"
+              FontWeight="Bold"
+              Foreground="{DynamicResource PrimaryBrush}"
+              HorizontalAlignment="Center"
+              IsVisible="{Binding IsRepeatOne}"
+              Margin="0,0,0,1"
+              Text="1"
+              VerticalAlignment="Center" />
+          </Panel>
+        </Button>
+      </StackPanel>
+
+      <Grid
+        ColumnDefinitions="Auto,*,Auto"
+        MaxWidth="560"
+        MinWidth="360">
+        <TextBlock
+          FontSize="10"
+          Foreground="{DynamicResource ForegroundTertiaryBrush}"
+          Grid.Column="0"
+          Text="{Binding PositionText}"
+          VerticalAlignment="Center"
+          Width="38" />
+        <ctl:SeekBar
+          FillBrush="{DynamicResource PrimaryBrush}"
+          Grid.Column="1"
+          Height="14"
+          Margin="10,0"
+          SeekCommand="{Binding SeekCommand}"
+          TrackBrush="{DynamicResource BorderBrush}"
+          Value="{Binding Progress}"
+          VerticalAlignment="Center" />
+        <TextBlock
+          FontSize="10"
+          Foreground="{DynamicResource ForegroundTertiaryBrush}"
+          Grid.Column="2"
+          Text="{Binding DurationText}"
+          TextAlignment="Right"
+          VerticalAlignment="Center"
+          Width="38" />
+      </Grid>
+    </StackPanel>
+
+    <!--  右：音量 + 桌面歌词 + 播放列表  -->
+    <StackPanel
+      Grid.Column="2"
+      HorizontalAlignment="Right"
+      Orientation="Horizontal"
+      Spacing="6"
+      VerticalAlignment="Center">
+      <Border
+        Background="Transparent"
+        Cursor="Hand"
+        PointerReleased="OnMuteClicked">
+        <ui:Icon
+          Foreground="{DynamicResource ForegroundSecondaryBrush}"
+          Height="15"
+          Source="{Binding VolumeIcon}"
+          VerticalAlignment="Center"
+          Width="15" />
+      </Border>
+      <Slider
+        Classes="volume"
+        IsSnapToTickEnabled="True"
+        Maximum="100"
+        Minimum="0"
+        SmallChange="1"
+        TickFrequency="1"
+        Value="{Binding Volume}"
+        VerticalAlignment="Center" />
+      <TextBlock
+        FontSize="10.5"
+        Foreground="{DynamicResource ForegroundTertiaryBrush}"
+        Text="{Binding VolumeText}"
+        VerticalAlignment="Center"
+        Width="26" />
+
+      <!--
+        桌面歌词开关。位置照 QQ 音乐：在播放列表按钮左边。
+        开着的时候图标保留强调色，一眼能看出它现在是开着的。
+      -->
+      <Button
+        Background="{DynamicResource TransparentBackgroundBrush}"
+        BorderBrush="Transparent"
+        Classes="mini"
+        Classes.toggle-active="{Binding IsDesktopLyricsOpen}"
+        Command="{Binding ToggleDesktopLyricsCommand}"
+        Content="词"
+        FontWeight="Bold"
+        Foreground="{DynamicResource ForegroundSecondaryBrush}"
+        Margin="6,0,0,0"
+        ToolTip.Tip="桌面歌词(Ctrl+Shift+Alt+L)">
+        <Button.Styles>
+          <Style Selector="ToolTip">
+            <Setter Property="FontWeight" Value="Normal" />
+          </Style>
+        </Button.Styles>
+      </Button>
+
+      <ui:ToolButton
+        Classes="transparent"
+        Command="{Binding ToggleQueueCommand}"
+        Content="{x:Static ui:IzumiIcon.TaskList}"
+        Foreground="{DynamicResource ForegroundSecondaryBrush}"
+        Height="16"
+        Margin="6,0,0,0"
+        ToolTip.Tip="播放列表(Ctrl+L)" />
+    </StackPanel>
+  </Grid>
+</UserControl>

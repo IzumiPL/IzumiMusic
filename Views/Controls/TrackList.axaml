@@ -1,0 +1,302 @@
+<UserControl
+  x:Class="IzumiMusic.Views.Controls.TrackList"
+  x:DataType="pvm:PageViewModel"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:ctl="using:IzumiMusic.Views.Controls"
+  xmlns:models="using:IzumiMusic.Models"
+  xmlns:pvm="using:IzumiMusic.ViewModels.Pages"
+  xmlns:ui="https://izumiui.dev"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+  <!--
+    曲目表。六个页面共用这一个控件：
+    表头 + 虚拟化列表 + 三种状态（空 / 需要登录 / 加载中）。
+
+    它的 DataContext 就是所在页面的 PageViewModel，所以这里的绑定全是页面自己的属性
+    （Tracks / Status / IsBusy / 门禁），不用再往上找 Window 去要 ViewModel。
+
+    虚拟化的关键在于 ScrollViewer 必须包在 ItemsControl 外面：
+    试过「给 ItemsControl 套自定义 Template（ScrollViewer > ItemsPresenter）」的老写法，
+    面板会在 ItemsPanel 生效之前就按默认值建好，结果 167 首全部实例化。
+    外面包一层 ScrollViewer 之后，167 首只建 10 行。
+
+    行高固定 48 + 上下各 1px 间距，正好对上 MainViewModel.TrackRowStride，
+    视图用它算「滚到正在播放那一行」的偏移，不需要等容器实测。
+  -->
+  <Border Classes="card" ClipToBounds="True">
+    <Grid RowDefinitions="Auto,*">
+
+      <Border
+        Background="{DynamicResource SurfaceMutedBrush}"
+        CornerRadius="12,12,0,0"
+        Grid.Row="0">
+        <Grid
+          ColumnDefinitions="32,46,*,190,170,34,34,56"
+          Margin="14,8,14,8">
+          <TextBlock
+            FontSize="10.5"
+            Foreground="{DynamicResource ForegroundTertiaryBrush}"
+            Grid.Column="0"
+            Text="#"
+            VerticalAlignment="Center" />
+          <TextBlock
+            FontSize="10.5"
+            Foreground="{DynamicResource ForegroundTertiaryBrush}"
+            Grid.Column="2"
+            Text="标题"
+            VerticalAlignment="Center" />
+          <TextBlock
+            FontSize="10.5"
+            Foreground="{DynamicResource ForegroundTertiaryBrush}"
+            Grid.Column="3"
+            Text="歌手"
+            VerticalAlignment="Center" />
+          <TextBlock
+            FontSize="10.5"
+            Foreground="{DynamicResource ForegroundTertiaryBrush}"
+            Grid.Column="4"
+            Text="专辑"
+            VerticalAlignment="Center" />
+          <TextBlock
+            FontSize="10.5"
+            Foreground="{DynamicResource ForegroundTertiaryBrush}"
+            Grid.Column="7"
+            HorizontalAlignment="Right"
+            Text="时长"
+            VerticalAlignment="Center" />
+        </Grid>
+      </Border>
+
+      <ui:SmoothScrollViewer
+        Grid.Row="1"
+        HorizontalScrollBarVisibility="Disabled"
+        IsVisible="{Binding !IsGateVisible}"
+        Padding="10,4,14,4"
+        VerticalScrollBarVisibility="Auto">
+        <ItemsControl
+          Classes="trackList"
+          ItemsSource="{Binding Tracks}"
+          Padding="0,0,8,0">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <VirtualizingStackPanel />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="models:TrackRow">
+              <Button
+                Classes="track"
+                Classes.current="{Binding IsCurrent}"
+                Classes.liked="{Binding IsLiked}"
+                Command="{Binding $parent[UserControl].((pvm:PageViewModel)DataContext).PlayCommand}"
+                CommandParameter="{Binding}"
+                ContextRequested="OnRowContextRequested"
+                Margin="0,1"
+                ToolTip.Tip="{Binding Title}">
+                <Grid
+                  ColumnDefinitions="32,46,*,190,170,34,34,56"
+                  Height="48"
+                  Margin="8,0,6,0">
+
+                  <!--  当前行左边那道强调色，比整行变底色更容易扫到  -->
+                  <Border
+                    Background="{DynamicResource PrimaryBrush}"
+                    CornerRadius="2"
+                    HorizontalAlignment="Left"
+                    IsVisible="{Binding IsCurrent}"
+                    Margin="-8,12,0,12"
+                    Width="3" />
+
+                  <!--
+                    序号位置：平时是数字，悬停换成播放键，正在播放的行换成三根律动条
+                    （在放时跳动，暂停时冻住——见 NowPlayingBars）。
+                    hover 用伪类样式控制（见 Styles/Controls.axaml），不用行对象上的绑定——
+                    滚动时行是复用的，指针没动就没有 PointerExited，靠事件会残留一串播放键。
+                  -->
+                  <Panel Grid.Column="0" VerticalAlignment="Center">
+                    <TextBlock
+                      Classes="rowIndex"
+                      FontSize="12"
+                      Foreground="{DynamicResource ForegroundTertiaryBrush}"
+                      HorizontalAlignment="Left"
+                      Text="{Binding Index}" />
+                    <ui:Icon
+                      Classes="rowGlyph"
+                      Foreground="{DynamicResource ForegroundBrush}"
+                      Height="11"
+                      HorizontalAlignment="Left"
+                      Source="{x:Static ui:IzumiIcon.Play}"
+                      Width="11" />
+                    <ctl:NowPlayingBars
+                      HorizontalAlignment="Left"
+                      VerticalAlignment="Center" />
+                  </Panel>
+
+                  <!--  封面 38×38 圆角；没有图时是占位音符  -->
+                  <Border
+                    Background="{DynamicResource SurfaceMutedBrush}"
+                    ClipToBounds="True"
+                    CornerRadius="5"
+                    Grid.Column="1"
+                    Height="38"
+                    VerticalAlignment="Center"
+                    Width="38">
+                    <Panel>
+                      <ui:Icon
+                        Foreground="{DynamicResource ForegroundTertiaryBrush}"
+                        Height="16"
+                        HorizontalAlignment="Center"
+                        Source="{x:Static ui:IzumiIcon.Music}"
+                        VerticalAlignment="Center"
+                        Width="16" />
+                      <Image
+                        IsVisible="{Binding HasCover}"
+                        Source="{Binding Cover}"
+                        Stretch="UniformToFill" />
+                    </Panel>
+                  </Border>
+
+                  <TextBlock
+                    FontSize="13"
+                    Foreground="{DynamicResource ForegroundBrush}"
+                    Grid.Column="2"
+                    Margin="0,0,10,0"
+                    Text="{Binding Title}"
+                    TextTrimming="CharacterEllipsis"
+                    VerticalAlignment="Center" />
+
+                  <TextBlock
+                    FontSize="12"
+                    Foreground="{DynamicResource ForegroundSecondaryBrush}"
+                    Grid.Column="3"
+                    Text="{Binding Artist}"
+                    TextTrimming="CharacterEllipsis"
+                    VerticalAlignment="Center" />
+                  <TextBlock
+                    FontSize="12"
+                    Foreground="{DynamicResource ForegroundTertiaryBrush}"
+                    Grid.Column="4"
+                    Text="{Binding Album}"
+                    TextTrimming="CharacterEllipsis"
+                    VerticalAlignment="Center" />
+
+                  <Border
+                    Background="{DynamicResource PrimarySubtleBrush}"
+                    CornerRadius="3"
+                    Grid.Column="5"
+                    HorizontalAlignment="Right"
+                    IsVisible="{Binding NeedsVip}"
+                    Padding="4,1"
+                    VerticalAlignment="Center">
+                    <TextBlock
+                      FontSize="9"
+                      Foreground="{DynamicResource PrimaryBrush}"
+                      Text="VIP" />
+                  </Border>
+
+                  <!--
+                    收藏键在时长左边：悬停这一行才出现，已经收藏过的常亮。
+                    点击要落在自己身上、不能顺带把整行播了，所以它是独立按钮——
+                    内层按钮处理完指针事件后不会冒泡到外层行。
+                    显示 / 隐藏和可点性都交给样式（Button.track:pointerover .heart），
+                    不在这里写本地值，否则样式里的 Setter 盖不住。
+                    图标用 ToolButton 直接画，已收藏时整颗转强调色（.liked）。
+                  -->
+                  <ui:ToolButton
+                    Classes="transparent heart"
+                    Classes.liked="{Binding IsLiked}"
+                    Command="{Binding $parent[UserControl].((pvm:PageViewModel)DataContext).ToggleLikeCommand}"
+                    CommandParameter="{Binding}"
+                    Content="{Binding LikedData}"
+                    Foreground="{DynamicResource ForegroundSecondaryBrush}"
+                    Grid.Column="6"
+                    IconHeight="13"
+                    IconWidth="13"
+                    IsVisible="{Binding CanLike}"
+                    ToolTip.Tip="{Binding LikedToolTip}" />
+
+                  <TextBlock
+                    FontSize="12"
+                    Foreground="{DynamicResource ForegroundTertiaryBrush}"
+                    Grid.Column="7"
+                    HorizontalAlignment="Right"
+                    Text="{Binding Duration}"
+                    VerticalAlignment="Center" />
+                </Grid>
+              </Button>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ui:SmoothScrollViewer>
+
+      <!--  空列表引导  -->
+      <StackPanel
+        Grid.Row="1"
+        HorizontalAlignment="Center"
+        IsVisible="{Binding IsEmptyVisible}"
+        MaxWidth="460"
+        Spacing="12"
+        VerticalAlignment="Center">
+        <Border
+          Background="{DynamicResource SurfaceMutedBrush}"
+          CornerRadius="24"
+          Height="56"
+          Width="56">
+          <ui:Icon
+            Foreground="{DynamicResource ForegroundTertiaryBrush}"
+            Height="26"
+            HorizontalAlignment="Center"
+            Source="{x:Static ui:IzumiIcon.Music}"
+            VerticalAlignment="Center"
+            Width="26" />
+        </Border>
+        <TextBlock
+          FontSize="12"
+          Foreground="{DynamicResource ForegroundTertiaryBrush}"
+          Text="{Binding EmptyText}"
+          TextAlignment="Center"
+          TextWrapping="Wrap" />
+        <Button
+          Classes="transparent"
+          Command="{Binding RefreshCommand}"
+          Content="重新加载"
+          HorizontalAlignment="Center"
+          IsVisible="{Binding CanRefresh}" />
+      </StackPanel>
+
+      <!--  需要登录的页面：一句说明 + 登录按钮  -->
+      <StackPanel
+        Grid.Row="1"
+        HorizontalAlignment="Center"
+        IsVisible="{Binding IsGateVisible}"
+        MaxWidth="380"
+        Spacing="12"
+        VerticalAlignment="Center">
+        <Border
+          Background="{DynamicResource PrimarySubtleBrush}"
+          CornerRadius="24"
+          Height="56"
+          Width="56">
+          <ui:Icon
+            Foreground="{DynamicResource PrimaryBrush}"
+            Height="26"
+            HorizontalAlignment="Center"
+            Source="{x:Static ui:IzumiIcon.ContactCard}"
+            VerticalAlignment="Center"
+            Width="26" />
+        </Border>
+        <TextBlock
+          FontSize="12"
+          Foreground="{DynamicResource ForegroundTertiaryBrush}"
+          Text="{Binding GateText}"
+          TextAlignment="Center"
+          TextWrapping="Wrap" />
+        <Button
+          Classes="primary"
+          Command="{Binding OpenLoginCommand}"
+          Content="扫码登录"
+          HorizontalAlignment="Center" />
+      </StackPanel>
+    </Grid>
+  </Border>
+</UserControl>

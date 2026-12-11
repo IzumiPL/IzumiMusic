@@ -1,0 +1,85 @@
+<UserControl
+  x:Class="IzumiMusic.Views.Controls.NowPlayingBars"
+  x:DataType="models:TrackRow"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:models="using:IzumiMusic.Models"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+  <!--
+    行首那个「正在放」指示：三根小条。
+    在放的时候上下跳，暂停时冻在固定高度——只绑 IsCurrent 的话按了暂停还在跳，
+    看着像没停下来。
+
+    抽成控件是因为曲目表和播放列表抽屉要用同一套：两处各写一遍的话，
+    以后调节奏（时长 / 幅度 / 宽度）一定会漏掉一处。
+
+    宿主负责对齐（HorizontalAlignment），这里只固定 14×14 的占位，
+    这样序号 / 播放键 / 律动条三者切换时不会把标题挤得左右跳。
+
+    跳动本身靠 Styles/Controls.axaml 的 Rectangle.eq1~3：
+    Avalonia 11 把控件上的 Animations 属性拿掉了，动画只能挂在样式上。
+    -->
+  <Panel
+    Height="14"
+    IsVisible="{Binding IsCurrent}"
+    Width="14">
+    <StackPanel
+      HorizontalAlignment="Center"
+      IsVisible="{Binding IsPlayingNow}"
+      Orientation="Horizontal"
+      Spacing="1.5"
+      VerticalAlignment="Center">
+      <Rectangle
+        Classes="eq1"
+        Fill="{DynamicResource PrimaryBrush}"
+        RadiusX="1.25"
+        RadiusY="1.25"
+        VerticalAlignment="Center"
+        Width="2.5" />
+      <Rectangle
+        Classes="eq2"
+        Fill="{DynamicResource PrimaryBrush}"
+        RadiusX="1.25"
+        RadiusY="1.25"
+        VerticalAlignment="Center"
+        Width="2.5" />
+      <Rectangle
+        Classes="eq3"
+        Fill="{DynamicResource PrimaryBrush}"
+        RadiusX="1.25"
+        RadiusY="1.25"
+        VerticalAlignment="Center"
+        Width="2.5" />
+    </StackPanel>
+
+    <!--  暂停：同样的三根条，冻在中间高度  -->
+    <StackPanel
+      HorizontalAlignment="Center"
+      IsVisible="{Binding !IsPlayingNow}"
+      Orientation="Horizontal"
+      Spacing="1.5"
+      VerticalAlignment="Center">
+      <Rectangle
+        Fill="{DynamicResource PrimaryBrush}"
+        Height="5"
+        RadiusX="1.25"
+        RadiusY="1.25"
+        VerticalAlignment="Center"
+        Width="2.5" />
+      <Rectangle
+        Fill="{DynamicResource PrimaryBrush}"
+        Height="9"
+        RadiusX="1.25"
+        RadiusY="1.25"
+        VerticalAlignment="Center"
+        Width="2.5" />
+      <Rectangle
+        Fill="{DynamicResource PrimaryBrush}"
+        Height="4"
+        RadiusX="1.25"
+        RadiusY="1.25"
+        VerticalAlignment="Center"
+        Width="2.5" />
+    </StackPanel>
+  </Panel>
+</UserControl>
