@@ -1,0 +1,561 @@
+<UserControl
+  x:Class="IzumiMusic.Views.Pages.SettingsPage"
+  x:DataType="pvm:SettingsPageViewModel"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:ctl="using:IzumiMusic.Views.Controls"
+  xmlns:pvm="using:IzumiMusic.ViewModels.Pages"
+  xmlns:ui="https://izumiui.dev"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+  <!--
+    设置页：没有列表，只有分组卡片。
+    每张卡左边是标题 + 说明 + 图标，右边是控件。
+    
+    选项控件分两类：
+    - 两三个互斥选项（主题、桌面歌词行数、关闭行为）用 ClipRadioButton：
+    胶囊一眼看全，点一下就到，不用先展开下拉再选。
+    - 候选很多（音质、系统字体）用 ComboBox，候选再多也不会撑破卡片。
+  -->
+  <Grid RowDefinitions="Auto,*">
+
+    <ctl:PageHeader Grid.Row="0" />
+
+    <ui:SmoothScrollViewer
+      BringIntoViewOnFocusChange="False"
+      Grid.Row="1"
+      HorizontalScrollBarVisibility="Disabled"
+      Margin="0,0,0,10"
+      VerticalScrollBarVisibility="Auto">
+      <StackPanel Margin="0,0,6,8" Spacing="18">
+
+        <StackPanel Spacing="8">
+          <TextBlock
+            Classes="hint"
+            Margin="2,0,0,0"
+            Text="播放" />
+          <ui:SettingCard
+            Description="取流时先按这个档位申请，没有权限会自动降到 320k、128k"
+            Header="播放音质"
+            IconSource="{x:Static ui:IzumiIcon.Volume}">
+            <ComboBox
+              HorizontalAlignment="Right"
+              ItemsSource="{Binding QualityOptions}"
+              SelectedIndex="{Binding QualityIndex}"
+              VerticalAlignment="Center"
+              Width="150" />
+          </ui:SettingCard>
+        </StackPanel>
+
+        <ui:GroupHeaderCard Header="外观">
+          <ui:GroupHeaderCardItem
+            Description="只切换深浅色，布局不变"
+            Header="主题"
+            IconSource="{x:Static ui:IzumiIcon.Brightness}">
+            <ui:SegmentedToggleBar SelectedIndex="{Binding CurrentThemeIndex}">
+              <ui:SegmentedToggleBar.Styles>
+                <Style Selector="ui|SegmentedToggleBar">
+                  <Setter Property="Height" Value="32" />
+                  <Setter Property="Padding" Value="2 1" />
+                </Style>
+                <Style Selector="ui|SegmentedToggleBarItem">
+                  <Setter Property="Padding" Value="12 2" />
+                </Style>
+              </ui:SegmentedToggleBar.Styles>
+              <ui:SegmentedToggleBarItem Content="跟随系统" />
+              <ui:SegmentedToggleBarItem Content="浅色" />
+              <ui:SegmentedToggleBarItem Content="深色" />
+            </ui:SegmentedToggleBar>
+          </ui:GroupHeaderCardItem>
+
+          <ui:GroupHeaderCardItem
+            Description="按钮、选中行、进度条跟着变，点一下立刻生效"
+            Header="主题色"
+            IconSource="{x:Static ui:IzumiIcon.Palette}">
+            <StackPanel
+              HorizontalAlignment="Right"
+              Orientation="Horizontal"
+              Spacing="8"
+              VerticalAlignment="Center">
+              <ItemsControl ItemsSource="{Binding AccentOptions}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <StackPanel Orientation="Horizontal" Spacing="6" />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="pvm:AccentOption">
+                    <Button
+                      Classes="swatch"
+                      Classes.on="{Binding IsSelected}"
+                      Command="{Binding $parent[UserControl].((pvm:SettingsPageViewModel)DataContext).SelectAccentCommand}"
+                      CommandParameter="{Binding}"
+                      ToolTip.Tip="{Binding Name}">
+                      <Border
+                        Background="{Binding Brush}"
+                        CornerRadius="10"
+                        Height="20"
+                        Width="20" />
+                    </Button>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+
+              <Separator Height="24" Width="1" />
+
+              <!--
+                预设里没有想要的色，就自己调一个。
+                这块色板是 IzumiUI 的 ColorPickerButton：底色就是当前主题色，点它走库里自带的
+                选色对话框，确定后立刻生效。图标当按钮文字用不了——它的模板只画一块颜色，
+                所以旁边配一行字说明这一格是「自定义」。
+              -->
+              <StackPanel
+                Orientation="Horizontal"
+                Spacing="6"
+                VerticalAlignment="Center">
+                <!--
+                  尺寸对齐预设色点：预设那个 Button 是 30×30、里面 20×20 的圆点，
+                  这里靠 20 的色块 + 5 的外边距占同样一格，看起来才是一排。
+                -->
+                <ui:ColorPickerButton
+                  Classes="round"
+                  Color="{Binding CustomAccentColor}"
+                  ToolTip.Tip="自定义主题色" />
+                <TextBlock
+                  FontSize="12"
+                  Text="自定义"
+                  VerticalAlignment="Center" />
+              </StackPanel>
+            </StackPanel>
+          </ui:GroupHeaderCardItem>
+        </ui:GroupHeaderCard>
+
+        <ui:GroupHeaderCard Header="歌词">
+          <ui:GroupHeaderCardItem
+            Description="调整歌词页面歌词的对齐方式"
+            Header="歌词对齐方式"
+            IconSource="{x:Static ui:IzumiIcon.Alignment}">
+            <ComboBox
+              ItemsSource="{Binding LyricsHorizontalAlignments}"
+              MinWidth="190"
+              SelectedItem="{Binding CurrentLyricsHorizontalAlignment}" />
+          </ui:GroupHeaderCardItem>
+          <ui:GroupHeaderCardItem
+            Description="调整歌词页面的歌词字体大小"
+            Header="歌词字体大小"
+            IconSource="{x:Static ui:IzumiIcon.Font}">
+            <ComboBox
+              ItemsSource="{Binding LyricsFontSizes}"
+              MinWidth="190"
+              SelectedItem="{Binding CurrentLyricsFontSize}" />
+          </ui:GroupHeaderCardItem>
+        </ui:GroupHeaderCard>
+
+        <ui:GroupHeaderCard>
+          <ui:GroupHeaderCard.Header>
+            <TextBlock VerticalAlignment="Center">
+              <Run FontSize="16" Text="桌面歌词" />
+              <Run FontSize="12" Text="[暂不支持移动,只能居中显示) (┬┬﹏┬┬)]" />
+            </TextBlock>
+          </ui:GroupHeaderCard.Header>
+          <!--  Header="桌面歌词"  -->
+          <ui:GroupHeaderCard.ItemsPanel>
+            <ItemsPanelTemplate>
+              <StackPanel Orientation="Vertical" />
+            </ItemsPanelTemplate>
+          </ui:GroupHeaderCard.ItemsPanel>
+          <ui:GroupHeaderCardItem
+            Description="单行只显示当前一句；双行再加一句下一句，窗口高度跟着变"
+            Header="显示行数"
+            IconSource="{x:Static ui:IzumiIcon.Tablet}">
+            <ui:SegmentedToggleBar SelectedIndex="{Binding CurrentLyricsLineIndex}">
+              <ui:SegmentedToggleBar.Styles>
+                <Style Selector="ui|SegmentedToggleBar">
+                  <Setter Property="Height" Value="32" />
+                  <Setter Property="Padding" Value="2 1" />
+                </Style>
+                <Style Selector="ui|SegmentedToggleBarItem">
+                  <Setter Property="Padding" Value="12 2" />
+                </Style>
+              </ui:SegmentedToggleBar.Styles>
+              <ui:SegmentedToggleBarItem Content="单行" />
+              <ui:SegmentedToggleBarItem Content="双行" />
+            </ui:SegmentedToggleBar>
+          </ui:GroupHeaderCardItem>
+
+          <ui:GroupHeaderCardItem
+            Description="列出本机所有已装字体，下拉里按字体本身的样子预览"
+            Header="字体"
+            IconSource="{x:Static ui:IzumiIcon.Font}">
+            <!--
+              字体列表可能上百条：面板换成 VirtualizingStackPanel，
+              只有滚到眼前的几行才会创建控件，展开下拉不会卡一下。
+            -->
+            <ComboBox
+              HorizontalAlignment="Right"
+              ItemsSource="{Binding DesktopLyricsFontOptions}"
+              MaxDropDownHeight="320"
+              SelectedItem="{Binding SelectedDesktopLyricsFont}"
+              VerticalAlignment="Center"
+              Width="190">
+              <ComboBox.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <VirtualizingStackPanel />
+                </ItemsPanelTemplate>
+              </ComboBox.ItemsPanel>
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="pvm:FontOption">
+                  <TextBlock
+                    FontFamily="{Binding Family}"
+                    FontSize="13"
+                    Text="{Binding Display}" />
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+          </ui:GroupHeaderCardItem>
+
+          <ui:GroupHeaderCardItem
+            Description="拖动滑杆立刻生效，窗口按内容大小自动重排"
+            Header="字号"
+            IconSource="{x:Static ui:IzumiIcon.FontSize}">
+            <StackPanel
+              HorizontalAlignment="Right"
+              Orientation="Horizontal"
+              Spacing="10"
+              VerticalAlignment="Center">
+              <Slider
+                Maximum="64"
+                Minimum="8"
+                TickFrequency="1"
+                Value="{Binding DesktopLyricsFontSize, Mode=TwoWay}"
+                VerticalAlignment="Center"
+                Width="170" />
+              <TextBlock
+                FontSize="11"
+                Foreground="{DynamicResource ForegroundSecondaryBrush}"
+                Text="{Binding DesktopLyricsFontSizeText}"
+                VerticalAlignment="Center"
+                Width="42" />
+            </StackPanel>
+          </ui:GroupHeaderCardItem>
+          <ui:GroupHeaderCardItem Description="设置桌面歌词相对屏幕的对齐方式(暂只支持固定位置...)" Header="桌面歌词对齐方式">
+            <ComboBox
+              ItemsSource="{Binding DesktopLyricsPositions}"
+              MinWidth="190"
+              SelectedItem="{Binding CurrentDesktopLyricsPosition}" />
+          </ui:GroupHeaderCardItem>
+          <ui:GroupHeaderCardItem Header="桌面歌词已播放颜色">
+            <ui:ColorPickerButton
+              Color="{Binding DesktopLyricsPlayForeground}"
+              Height="24"
+              MinHeight="0" />
+          </ui:GroupHeaderCardItem>
+          <ui:GroupHeaderCardItem Header="桌面歌词未播放颜色">
+            <ui:ColorPickerButton
+              Color="{Binding DesktopLyricsNotPlayForeground}"
+              Height="24"
+              MinHeight="0" />
+          </ui:GroupHeaderCardItem>
+        </ui:GroupHeaderCard>
+
+        <ui:GroupHeaderCard Header="窗口与托盘">
+          <ui:GroupHeaderCardItem Description="点右上角关闭时的行为，默认是「最小化到托盘」" Header="关闭按钮">
+            <ui:SegmentedToggleBar SelectedIndex="{Binding CloseChoiceIndex}">
+              <ui:SegmentedToggleBar.Styles>
+                <Style Selector="ui|SegmentedToggleBar">
+                  <Setter Property="Height" Value="32" />
+                  <Setter Property="Padding" Value="2 1" />
+                </Style>
+                <Style Selector="ui|SegmentedToggleBarItem">
+                  <Setter Property="Padding" Value="12 2" />
+                </Style>
+              </ui:SegmentedToggleBar.Styles>
+              <ui:SegmentedToggleBarItem Content="退出程序" />
+              <ui:SegmentedToggleBarItem Content="最小化到托盘" />
+            </ui:SegmentedToggleBar>
+          </ui:GroupHeaderCardItem>
+        </ui:GroupHeaderCard>
+
+        <ui:GroupHeaderCard Header="标题栏">
+          <ui:GroupHeaderCardItem
+            Description="是否在标题栏显示全屏按钮"
+            Header="显示全屏按钮"
+            IconSource="{StaticResource FullScreenMax}">
+            <ToggleSwitch IsChecked="{Binding IsFullScreenButtonVisible}" />
+          </ui:GroupHeaderCardItem>
+        </ui:GroupHeaderCard>
+
+        <ui:GroupHeaderCard>
+          <!--  Header="快捷键(暂不支持修改)"  -->
+          <ui:GroupHeaderCard.Header>
+            <TextBlock VerticalAlignment="Center">
+              <Run FontSize="16" Text="快捷键" />
+              <Run FontSize="12" Text="[暂不支持修改 ≧ ﹏ ≦]" />
+            </TextBlock>
+          </ui:GroupHeaderCard.Header>
+          <ui:GroupHeaderCardItem Header="搜索">
+            <ui:ShortcutKeyPanel Keys="Ctrl+F" />
+          </ui:GroupHeaderCardItem>
+          <ui:GroupHeaderCardItem Header="上一首">
+            <!-- <ui:ShortcutKeyPanel Keys="Ctrl+Alt+Left" /> -->
+            <ui:ShortcutKeyPanel Keys="{Binding PrevShortcutKeys}" />
+          </ui:GroupHeaderCardItem>
+          <ui:GroupHeaderCardItem Header="播放/暂停">
+            <ui:ShortcutKeyPanel Keys="Ctrl+Alt+Space" />
+          </ui:GroupHeaderCardItem>
+          <ui:GroupHeaderCardItem Header="下一首">
+            <ui:ShortcutKeyPanel Keys="{Binding NextShortcutKeys}" />
+            <!-- <ui:ShortcutKeyPanel Keys="Ctrl+Alt+Right" /> -->
+          </ui:GroupHeaderCardItem>
+          <ui:GroupHeaderCardItem Header="添加到我喜欢">
+            <ui:ShortcutKeyPanel Keys="Ctrl+Alt+L" />
+          </ui:GroupHeaderCardItem>
+          <ui:GroupHeaderCardItem Header="显示/关闭桌面歌词">
+            <ui:ShortcutKeyPanel Keys="Ctrl+Alt+Shift+L" />
+          </ui:GroupHeaderCardItem>
+          <ui:GroupHeaderCardItem Header="增大音量">
+            <ui:ShortcutKeyPanel Keys="Ctrl+Alt+Shift++" />
+          </ui:GroupHeaderCardItem>
+          <ui:GroupHeaderCardItem Header="减小音量">
+            <ui:ShortcutKeyPanel Keys="Ctrl+Alt+Shift+-" />
+          </ui:GroupHeaderCardItem>
+        </ui:GroupHeaderCard>
+
+        <StackPanel Spacing="8">
+          <TextBlock
+            Classes="hint"
+            Margin="2,0,0,0"
+            Text="本地音乐" />
+          <!--
+            目录设置放在可展开卡片里。
+            「选择目录」固定在标题行右端（ExpanderSettingCard 的 Footer 就是那一格），
+            不展开也能点；展开后看到的才是目录清单，每条一行、各带一个移除按钮。
+          -->
+          <ui:ExpanderSettingCard
+            Description="{Binding LocalMusicStatus}"
+            Header="本地音乐目录"
+            IconSource="{x:Static ui:IzumiIcon.MusicFolder}">
+            <ui:ExpanderSettingCard.Footer>
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <Button
+                  Classes="transparent"
+                  Click="OnPickLocalFolder"
+                  Content="选择目录" />
+              </StackPanel>
+            </ui:ExpanderSettingCard.Footer>
+
+            <ui:ExpanderSettingCardItem HorizontalContentAlignment="Stretch">
+              <StackPanel Margin="-24,0,0,0" Spacing="10">
+                <TextBlock
+                  FontSize="12"
+                  Foreground="{DynamicResource ForegroundSecondaryBrush}"
+                  Text="每个目录会在侧栏「本地」下面单独占一项；同一首歌出现在多个目录里只列一次。每行右边的「恢复」只放回这个目录里被移除的歌"
+                  TextWrapping="Wrap" />
+
+                <ItemsControl ItemsSource="{Binding LocalFolderRows}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="pvm:LocalFolderRow">
+                      <Border
+                        Background="{DynamicResource SurfaceMutedBrush}"
+                        CornerRadius="8"
+                        Margin="0,0,0,6"
+                        Padding="12,8">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                          <StackPanel Spacing="2" VerticalAlignment="Center">
+                            <TextBlock
+                              FontSize="13"
+                              Text="{Binding Name}"
+                              TextTrimming="CharacterEllipsis" />
+                            <TextBlock
+                              FontSize="11"
+                              Foreground="{DynamicResource ForegroundTertiaryBrush}"
+                              Text="{Binding Path}"
+                              TextTrimming="CharacterEllipsis" />
+                          </StackPanel>
+
+                          <!--
+                            恢复按钮就挂在这一行上：只放回这个目录里被移除的歌。
+                            没有移除过的目录不显示它，行上只剩「移除目录」。
+                          -->
+                          <StackPanel
+                            Grid.Column="1"
+                            Orientation="Horizontal"
+                            Spacing="2"
+                            VerticalAlignment="Center">
+                            <Button
+                              Classes="transparent"
+                              Click="OnRestoreFolderHiddenLocal"
+                              Content="{Binding RestoreText}"
+                              FontSize="11"
+                              IsVisible="{Binding HasHidden}"
+                              Padding="8,4"
+                              Tag="{Binding}"
+                              ToolTip.Tip="把这个目录里被移除的歌放回列表" />
+                            <ui:ToolButton
+                              Classes="transparent mini"
+                              Click="OnDeleteLocalFolder"
+                              Content="{x:Static ui:IzumiIcon.Delete}"
+                              Foreground="{DynamicResource ForegroundSecondaryBrush}"
+                              IconHeight="15"
+                              IconWidth="15"
+                              Tag="{Binding}"
+                              ToolTip.Tip="移除这个目录"
+                              VerticalAlignment="Center" />
+                          </StackPanel>
+                        </Grid>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <TextBlock
+                  FontSize="12"
+                  Foreground="{DynamicResource ForegroundTertiaryBrush}"
+                  IsVisible="{Binding !HasLocalFolders}"
+                  Text="还没有目录，点右上角「选择目录」添加一个"
+                  TextWrapping="Wrap" />
+
+                <Button
+                  Classes="transparent"
+                  Click="OnRescanLocalFolder"
+                  Content="重新扫描"
+                  HorizontalAlignment="Right"
+                  IsVisible="{Binding HasLocalFolders}" />
+              </StackPanel>
+            </ui:ExpanderSettingCardItem>
+          </ui:ExpanderSettingCard>
+        </StackPanel>
+
+        <StackPanel Spacing="8">
+          <TextBlock
+            Classes="hint"
+            Margin="2,0,0,0"
+            Text="缓存" />
+
+          <!--
+            缓存分三行：上限、目录、已用空间。
+            封面和听过的歌都落盘，所以「已用空间」这一行同时是「清除」的入口——
+            看到数字不对（比如刚换过歌单）就可以就地清掉。
+          -->
+          <ui:GroupHeaderCard>
+            <ui:GroupHeaderCardItem
+              Description="默认不缓存；选了上限后封面和听过的歌才落盘，超了按最久没用的先删"
+              Header="缓存上限"
+              IconSource="{x:Static ui:IzumiIcon.Database}">
+              <ComboBox
+                HorizontalAlignment="Right"
+                ItemsSource="{Binding CacheLimitOptions}"
+                SelectedIndex="{Binding CacheLimitIndex, Mode=OneWay}"
+                SelectionChanged="OnCacheLimitChanged"
+                VerticalAlignment="Center"
+                Width="130" />
+            </ui:GroupHeaderCardItem>
+
+            <ui:GroupHeaderCardItem
+              Description="{Binding CacheDirectory}"
+              Header="缓存目录"
+              IconSource="{x:Static ui:IzumiIcon.Folder}">
+              <StackPanel
+                HorizontalAlignment="Right"
+                Orientation="Horizontal"
+                Spacing="8"
+                VerticalAlignment="Center">
+                <Button
+                  Classes="transparent"
+                  Click="OnPickCacheDirectory"
+                  Content="更改" />
+                <Button
+                  Classes="transparent"
+                  Click="OnResetCacheDirectory"
+                  Content="重置为默认"
+                  IsVisible="{Binding !IsDefaultCacheDirectory}"
+                  ToolTip.Tip="换回默认位置" />
+              </StackPanel>
+            </ui:GroupHeaderCardItem>
+
+            <ui:GroupHeaderCardItem
+              Description="{Binding CacheUsageText}"
+              Header="已用空间"
+              IconSource="{x:Static ui:IzumiIcon.HardDrive}">
+              <Button
+                Classes="danger"
+                Click="OnClearCache"
+                Content="清除缓存"
+                VerticalAlignment="Center" />
+            </ui:GroupHeaderCardItem>
+          </ui:GroupHeaderCard>
+        </StackPanel>
+
+        <StackPanel Spacing="8">
+          <TextBlock
+            Classes="hint"
+            Margin="2,0,0,0"
+            Text="账号" />
+          <ui:SettingCard
+            Description="{Binding Shell.AccountSubtitle}"
+            Header="当前账号"
+            IconSource="{x:Static ui:IzumiIcon.ContactCard}">
+            <!--
+              这里不放头像：账号是谁已经写在卡片的 Description（昵称 / 未登录）里，
+              再摆一个 30 像素的圆只会把按钮推得更靠左。头像只在侧栏底部出现一次。
+            -->
+            <StackPanel
+              HorizontalAlignment="Right"
+              Orientation="Horizontal"
+              Spacing="10"
+              VerticalAlignment="Center">
+              <!--  Command="{Binding LogoutCommand}"  -->
+              <Button
+                Classes="primary"
+                Click="OnShowConfirmLogoutDialog"
+                Content="退出登录"
+                IsVisible="{Binding Shell.IsLoggedIn}"
+                VerticalAlignment="Center" />
+              <Button
+                Classes="primary"
+                Command="{Binding Shell.OpenLoginCommand}"
+                Content="扫码登录"
+                IsVisible="{Binding !Shell.IsLoggedIn}"
+                VerticalAlignment="Center" />
+            </StackPanel>
+          </ui:SettingCard>
+        </StackPanel>
+
+        <TextBlock
+          Classes="hint"
+          Margin="2,0,0,0"
+          Text="关于" />
+        <ui:ExpanderSettingCard
+          Description="Copyright (c) 2026 IzumiPL"
+          Header="IzumiUI"
+          IconSource="{x:Static ui:IzumiIcon.Info}">
+          <ui:ExpanderSettingCard.Footer>
+            <TextBlock
+              Foreground="{DynamicResource ForegroundTertiaryBrush}"
+              Text="{Binding AppVersion}"
+              VerticalAlignment="Center" />
+          </ui:ExpanderSettingCard.Footer>
+          <ui:ExpanderSettingCardItem Header="版本">
+            <Button
+              Classes="primary"
+              Click="OnCheckedUpdate"
+              Content="检查更新" />
+          </ui:ExpanderSettingCardItem>
+          <ui:ExpanderSettingCardItem Header="网站">
+            <HyperlinkButton Content="Github" NavigateUri="https://github.com/IzumiPL/IzumiMusic" />
+          </ui:ExpanderSettingCardItem>
+        </ui:ExpanderSettingCard>
+
+        <ui:SettingCard
+          Description="只保存在本机，退出登录即删除"
+          Header="登录凭证"
+          IconSource="{x:Static ui:IzumiIcon.Key}"
+          Margin="0,-10,0,0">
+          <SelectableTextBlock
+            HorizontalAlignment="Right"
+            Text="{Binding ConfigPath}"
+            VerticalAlignment="Center" />
+        </ui:SettingCard>
+      </StackPanel>
+    </ui:SmoothScrollViewer>
+  </Grid>
+</UserControl>
