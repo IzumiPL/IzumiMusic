@@ -1,0 +1,73 @@
+<Window
+x:Class="IzumiMusic.Views.DesktopLyricsWindow"
+x:DataType="vm:MainViewModel"
+xmlns="https://github.com/avaloniaui"
+xmlns:vm="using:IzumiMusic.ViewModels"
+xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+Background="Transparent"
+xmlns:ui="https://izumiui.dev"
+CanResize="False"
+ShowInTaskbar="False"
+SizeToContent="WidthAndHeight"
+WindowDecorations="None"
+Title="桌面歌词"
+Topmost="True"
+TransparencyLevelHint="Transparent"
+WindowStartupLocation="Manual">
+
+  <!--
+  桌面歌词：无边框、透明、置顶，压在桌面上跟着歌走。
+
+  尺寸不再写死：SizeToContent 让它正好裹住文字，单行 / 双行、字号大小都由设置决定。
+  背景平时完全透明，只有鼠标移上来才浮出一块半透明底——
+  平时像贴在壁纸上的字，要拖动 / 右键时才看得见卡片边界。
+  -->
+
+  <Window.Styles>
+    <!-- / -->
+  </Window.Styles>
+
+  <Border
+  x:Name="Frame"
+  Background="Transparent"
+  PointerPressed="OnFramePointerPressed">
+
+    <Border.ContextMenu>
+      <ui:IzumiContextMenu>
+        <MenuItem Click="OnCloseClick" Header="关闭桌面歌词" />
+        <MenuItem ToggleType="CheckBox" IsChecked="False"
+                  Header="锁定"
+                  Click="OnLockClicked"
+                  IsEnabled="False"
+                  ></MenuItem>
+      </ui:IzumiContextMenu>
+    </Border.ContextMenu>
+
+    <Grid RowDefinitions="Auto, Auto">
+      <TextBlock
+      Grid.Row="0"
+      FontFamily="{Binding DesktopLyricsFontFamily}"
+      FontSize="{Binding DesktopLyricsFontSize}"
+      Foreground="{DynamicResource DesktopLyricsHaveBeenPlayedBrush}"
+      HorizontalAlignment="Center"
+      Text="{Binding CurrentLyricText}"
+      TextAlignment="Center"
+      PropertyChanged="OnLyricChanged"
+      TextTrimming="CharacterEllipsis">
+      </TextBlock>
+
+      <TextBlock
+      FontFamily="{Binding DesktopLyricsFontFamily}"
+      Grid.Row="1"
+      Foreground="{DynamicResource DesktopLyricsCreNotPlayingBrush}"
+      FontSize="{Binding DesktopLyricsFontSize}"
+      HorizontalAlignment="Center"
+      PropertyChanged="OnLyricChanged"
+      IsVisible="{Binding IsDesktopLyricsTwoLine}"
+      Text="{Binding NextLyricText}"
+      TextAlignment="Center"
+      TextTrimming="CharacterEllipsis">
+      </TextBlock>
+    </Grid>
+  </Border>
+</Window>

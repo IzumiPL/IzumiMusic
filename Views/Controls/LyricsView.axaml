@@ -1,0 +1,251 @@
+<UserControl
+  x:Class="IzumiMusic.Views.Controls.LyricsView"
+  x:DataType="vm:MainViewModel"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:ctl="using:IzumiMusic.Views.Controls"
+  xmlns:models="using:IzumiMusic.Models"
+  xmlns:ui="https://izumiui.dev"
+  xmlns:vm="using:IzumiMusic.ViewModels"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+  <!--
+    播放页歌词视图。整块盖住窗口（由 MainWindow 的覆盖层决定），
+    右上角的窗口按钮浮在它上面，所以顶部那一行右侧要留空、不要放按钮。
+    
+    底色两套：
+    · 有歌在播：模糊封面 + 压暗渐变，和 QQ 音乐一样整块跟着封面走；
+    · 没在播：主题色渐变（后台按 IzumiTheme.PrimaryColor 现算），不再是死黑的。
+    两种底都压得够暗，白色歌词始终可读。
+    
+    底部不是另写一套控制条，而是直接用主窗口那条 PlayerBar：
+    两边同一个控件、同一份 DataContext，功能与状态天然一致。
+  -->
+  <Panel Background="#101219" ClipToBounds="True">
+
+    <!--  在播：封面铺满再糊掉。四周多放一圈，模糊后的边缘才不会露白。  -->
+    <Panel IsVisible="{Binding HasNowPlaying}">
+      <Image
+        Margin="-60"
+        Opacity="0.62"
+        Source="{Binding NowPlayingCover}"
+        Stretch="UniformToFill">
+        <Image.Effect>
+          <BlurEffect Radius="56" />
+        </Image.Effect>
+      </Image>
+
+      <Border>
+        <Border.Background>
+          <LinearGradientBrush EndPoint="0%,100%" StartPoint="0%,0%">
+            <GradientStop Color="#8010121A" Offset="0" />
+            <GradientStop Color="#B310121A" Offset="0.45" />
+            <GradientStop Color="#E6101219" Offset="0.8" />
+            <GradientStop Color="#FF101219" Offset="1" />
+          </LinearGradientBrush>
+        </Border.Background>
+      </Border>
+    </Panel>
+
+    <!--  没在播：底色由代码后置按当前主题色画，这里只留一个容器。  -->
+    <Border IsVisible="{Binding !HasNowPlaying}" x:Name="IdleGradient" />
+
+    <Grid Margin="36,25,36,0" RowDefinitions="Auto,*,Auto">
+
+      <!--
+        抬头。左右两列都是 *，中间那列才是真正的窗口中心：
+        第二列空着，是给浮在上面的最小化 / 最大化 / 关闭按钮让位。
+      -->
+      <Grid
+        ColumnDefinitions="*,Auto,*"
+        Grid.Row="0"
+        Height="46">
+
+        <ui:ToolButton
+          Classes="transparent icon"
+          Command="{Binding CloseLyricsCommand}"
+          Content="{x:Static ui:IzumiIcon.ChevronDown}"
+          Foreground="#CCFFFFFF"
+          HorizontalAlignment="Left"
+          IconHeight="15"
+          IconWidth="15"
+          ToolTip.Tip="收起播放页" />
+
+        <StackPanel
+          Grid.Column="1"
+          Spacing="1"
+          VerticalAlignment="Center">
+          <TextBlock
+            FontSize="16"
+            FontWeight="Bold"
+            Foreground="#FFFFFFFF"
+            HorizontalAlignment="Center"
+            MaxWidth="460"
+            Text="{Binding NowPlayingTitle}"
+            TextAlignment="Center"
+            TextTrimming="CharacterEllipsis" />
+          <TextBlock
+            FontSize="11.5"
+            Foreground="#A6FFFFFF"
+            HorizontalAlignment="Center"
+            MaxWidth="460"
+            Text="{Binding NowPlayingArtist}"
+            TextAlignment="Center"
+            TextTrimming="CharacterEllipsis" />
+        </StackPanel>
+      </Grid>
+
+      <!--  主体：左边大封面，右边歌词（可滚动）  -->
+      <Grid
+        ColumnDefinitions="*,1.4*"
+        ColumnSpacing="128"
+        Grid.Row="1"
+        Margin="0,6,0,10">
+
+        <!--
+          封面用 ImageLabel，不是 Image：这个控件自带圆角裁剪 + 高质量插值，
+          省掉外层 ClipToBounds 与模板里再包一层 Border 的麻烦。
+          图是单独按 720 像素解的一份（LyricsCover），不是播放条那张 108 的小图，
+          所以铺到 330 的卡片上不会糊。
+        -->
+        <Border
+          Background="#26FFFFFF"
+          BoxShadow="0 22 56 0 #73000000"
+          CornerRadius="18"
+          Height="330"
+          Margin="64,0,0,0"
+          VerticalAlignment="Center"
+          Width="330">
+          <Panel>
+            <ui:Icon
+              Foreground="#4DFFFFFF"
+              Height="56"
+              HorizontalAlignment="Center"
+              IsVisible="{Binding !HasLyricsCover}"
+              Source="{x:Static ui:IzumiIcon.Music}"
+              VerticalAlignment="Center"
+              Width="56" />
+            <ui:ImageLabel
+              CornerRadius="18"
+              Height="330"
+              IsVisible="{Binding HasLyricsCover}"
+              Source="{Binding LyricsCover}"
+              Stretch="UniformToFill"
+              Width="330" />
+          </Panel>
+        </Border>
+
+        <!--
+          歌词视口。
+          滚动是 ScrollViewer 自己的：鼠标滚轮 / 触摸都能用。
+          自动跟随不靠平移整列，而是滚到「当前行居中」的偏移——
+          上下各垫半个视口的空白，第一行和最后一行才都能滚到中间。
+          用户手动滚过之后，视图暂停跟随几秒再回到当前行（见代码后置）。
+        -->
+        <Panel
+          ClipToBounds="True"
+          Grid.Column="1"
+          HorizontalAlignment="Left"
+          x:Name="LyricViewport">
+
+          <ui:SmoothScrollViewer
+            HorizontalScrollBarVisibility="Disabled"
+            VerticalScrollBarVisibility="Hidden"
+            x:Name="LyricScroll">
+            <StackPanel>
+              <Border Height="0" x:Name="LyricTopPad" />
+              <ItemsControl
+                HorizontalAlignment="Stretch"
+                ItemsSource="{Binding Lyrics}"
+                x:Name="LyricTrack">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <StackPanel />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="models:LyricLine">
+                    <TextBlock
+                      Classes="lyricLine"
+                      Classes.current="{Binding IsCurrent}"
+                      Height="52"
+                      HorizontalAlignment="{DynamicResource LyricsHorizontalAlignment}"
+                      Text="{Binding Text}"
+                      TextAlignment="Center"
+                      TextTrimming="CharacterEllipsis"
+                      VerticalAlignment="Center" />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <Border Height="0" x:Name="LyricBottomPad" />
+            </StackPanel>
+          </ui:SmoothScrollViewer>
+          <!--  没在播：一句邀请；在播但没歌词：说明这首歌没有。  -->
+          <StackPanel
+            HorizontalAlignment="Center"
+            IsVisible="{Binding !HasNowPlaying}"
+            Spacing="8"
+            VerticalAlignment="Center">
+            <ui:Icon
+              Foreground="#66FFFFFF"
+              Height="30"
+              HorizontalAlignment="Center"
+              Source="{x:Static ui:IzumiIcon.Music}"
+              Width="30" />
+            <TextBlock
+              FontSize="12.5"
+              Foreground="#99FFFFFF"
+              HorizontalAlignment="Center"
+              Text="还没有播放歌曲，选一首歌开始" />
+          </StackPanel>
+
+          <StackPanel
+            HorizontalAlignment="Center"
+            IsVisible="{Binding ShowNoLyricsHint}"
+            Spacing="8"
+            VerticalAlignment="Center">
+            <ui:Icon
+              Foreground="#66FFFFFF"
+              Height="30"
+              HorizontalAlignment="Center"
+              Source="{x:Static ui:IzumiIcon.Music}"
+              Width="30" />
+            <TextBlock
+              FontSize="12.5"
+              Foreground="#99FFFFFF"
+              HorizontalAlignment="Center"
+              Text="这首歌还没有歌词" />
+          </StackPanel>
+        </Panel>
+      </Grid>
+
+      <!--
+        底部就是主窗口那条播放条：
+        高度和它一致（84），边距用负的左右 36 抵掉外层内边距，铺满整宽。
+        Text* / Stroke* / Hover 这几个语义资源在本地覆盖成浅色，
+        PlayerBar 自己不需要认识「深底变体」，主窗口那份仍然用主题色。
+      -->
+      <Border
+        Background="#B3101219"
+        BorderBrush="#1FFFFFFF"
+        BorderThickness="0,1,0,0"
+        Grid.Row="2"
+        Height="84"
+        Margin="-36,0,-36,0">
+        <Border.Styles>
+          <Style Selector="ToolTip">
+            <Setter Property="Foreground" Value="{DynamicResource TooltipForeground}" />
+          </Style>
+        </Border.Styles>
+        <Border.Resources>
+          <SolidColorBrush Color="#FFFFFFFF" x:Key="ForegroundBrush" />
+          <SolidColorBrush Color="#E6FFFFFF" x:Key="ForegroundSecondaryBrush" />
+          <SolidColorBrush Color="#99FFFFFF" x:Key="ForegroundTertiaryBrush" />
+          <SolidColorBrush Color="#33FFFFFF" x:Key="BorderBrush" />
+          <SolidColorBrush Color="#26FFFFFF" x:Key="SubtleBackgroundBrush" />
+          <SolidColorBrush Color="#26FFFFFF" x:Key="SurfaceMutedBrush" />
+        </Border.Resources>
+        <ctl:PlayerBar Tag="mask_icon_down" />
+      </Border>
+    </Grid>
+  </Panel>
+</UserControl>
