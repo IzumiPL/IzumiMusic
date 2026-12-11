@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=IzumiMusic
+GenericName=Music Player
+Comment=QQ 音乐与本地音乐的桌面播放器
+Exec=izumimusic
+Icon=izumimusic
+Terminal=false
+Categories=AudioVideo;Audio;Player;
+Keywords=music;player;qqmusic;izumi;
+StartupNotify=true
+StartupWMClass=IzumiMusic
