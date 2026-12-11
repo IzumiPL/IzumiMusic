@@ -1,0 +1,175 @@
+<UserControl
+  x:Class="IzumiMusic.Views.Pages.PlaylistsPage"
+  x:DataType="pvm:PlaylistsPageViewModel"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:ctl="using:IzumiMusic.Views.Controls"
+  xmlns:pvm="using:IzumiMusic.ViewModels.Pages"
+  xmlns:ui="https://izumiui.dev"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+  <!--
+    我的歌单页：大封面抬头 + 曲目表。歌单之间的切换在侧栏展开后的子项里。
+    没选中歌单时（登录门禁 / 空账号）退回普通页头，抬头的行高就会塌成 0。
+    
+    加载期间由外壳统一盖一层不透明遮罩，这里不再自己画一遍——
+    但内容仍然是「被盖住」而不是 IsVisible=False：把列表摘出可视树会丢滚动位置，
+    切回来时播放中的那首就滚不回来了。
+  -->
+  <Panel>
+    <Grid RowDefinitions="Auto,Auto,*">
+
+      <ctl:PageHeader Grid.Row="0" IsVisible="{Binding !HasSelectedPlaylist}" />
+
+      <Border
+        Classes="card"
+        Grid.Row="1"
+        IsVisible="{Binding HasSelectedPlaylist}"
+        Margin="0,0,0,14"
+        Padding="18,16">
+        <Grid ColumnDefinitions="Auto,*">
+
+          <!--  封面。没有图时露出占位音符，不留一个空洞。  -->
+          <Border
+            Background="{DynamicResource SurfaceMutedBrush}"
+            ClipToBounds="True"
+            CornerRadius="12"
+            Grid.Column="0"
+            Height="148"
+            Width="148">
+            <Panel>
+              <ui:Icon
+                Foreground="{DynamicResource ForegroundTertiaryBrush}"
+                Height="44"
+                HorizontalAlignment="Center"
+                Source="{x:Static ui:IzumiIcon.Music}"
+                VerticalAlignment="Center"
+                Width="44" />
+              <Image
+                IsVisible="{Binding SelectedPlaylist.HasCover}"
+                Source="{Binding SelectedPlaylist.Cover}"
+                Stretch="UniformToFill" />
+            </Panel>
+          </Border>
+
+          <StackPanel
+            Grid.Column="1"
+            Margin="22,2,0,0"
+            Spacing="8"
+            VerticalAlignment="Center">
+
+            <Border
+              Background="{DynamicResource PrimarySubtleBrush}"
+              CornerRadius="9"
+              HorizontalAlignment="Left"
+              Padding="9,2">
+              <TextBlock
+                FontSize="9.5"
+                FontWeight="SemiBold"
+                Foreground="{DynamicResource PrimaryBrush}"
+                LetterSpacing="1.2"
+                Text="PLAYLIST" />
+            </Border>
+
+            <TextBlock
+              FontSize="27"
+              FontWeight="Bold"
+              Foreground="{DynamicResource ForegroundBrush}"
+              Text="{Binding SelectedPlaylist.Name}"
+              TextTrimming="CharacterEllipsis" />
+
+            <StackPanel Orientation="Horizontal" Spacing="10">
+              <TextBlock
+                FontSize="11.5"
+                Foreground="{DynamicResource ForegroundSecondaryBrush}"
+                Text="{Binding SelectedPlaylist.CountText}" />
+              <TextBlock
+                FontSize="11.5"
+                Foreground="{DynamicResource ForegroundTertiaryBrush}"
+                Text="·" />
+              <TextBlock
+                FontSize="11.5"
+                Foreground="{DynamicResource ForegroundTertiaryBrush}"
+                Text="{Binding PlaylistSourceText}" />
+            </StackPanel>
+
+            <StackPanel
+              Margin="0,4,0,0"
+              Orientation="Horizontal"
+              Spacing="10">
+
+              <ui:PushButton
+                Classes="primary round"
+                Command="{Binding Shell.PlayAllCommand}"
+                Content="播放全部"
+                Height="36"
+                IconHeight="12"
+                IconSource="{x:Static ui:IzumiIcon.Play}"
+                IconWidth="12"
+                Padding="18,8"
+                Width="120" />
+
+              <Button
+                Classes="pill"
+                Command="{Binding Shell.ShufflePlayCommand}"
+                CornerRadius="99"
+                Height="36"
+                Padding="18,8"
+                Width="120">
+                <StackPanel Orientation="Horizontal" Spacing="7">
+                  <ui:Icon
+                    Foreground="{DynamicResource ForegroundBrush}"
+                    Height="13"
+                    Source="{x:Static ui:IzumiIcon.ArrowShuffle}"
+                    VerticalAlignment="Center"
+                    Width="13" />
+                  <TextBlock
+                    FontSize="12"
+                    Text="随机播放"
+                    VerticalAlignment="Center" />
+                </StackPanel>
+              </Button>
+
+              <!--
+                剩下的动作（刷新、改名、换封面、删除）收进这个「…」里。
+                菜单项用 Click 事件而不是命令绑定：Flyout 里的内容不在可视树中，
+                $parent 那一套取不到 ViewModel。
+                推荐歌单上没有这些动作，整个按钮一起藏掉。
+              -->
+              <ui:ToolButton
+                Classes="transparent"
+                Content="{x:Static ui:IzumiIcon.More}"
+                CornerRadius="16"
+                Foreground="{DynamicResource ForegroundSecondaryBrush}"
+                Height="32"
+                IconHeight="16"
+                IconWidth="16"
+                IsVisible="{Binding !IsRecommended}"
+                MinHeight="0"
+                Padding="0"
+                ToolTip.Tip="歌单操作"
+                Width="32">
+                <ui:ToolButton.Flyout>
+                  <ui:IzumiMenuFlyout>
+                    <MenuItem
+                      Click="OnRefreshClick"
+                      Header="刷新歌单"
+                      MinWidth="128" />
+                    <MenuItem Click="OnRenameClick" Header="编辑歌单名" />
+                    <MenuItem Click="OnChangeCoverClick" Header="更换歌单封面" />
+                    <!--  删歌单不可逆，单独用危险色和上面三个区分开，「我喜欢」在代码里挡住。  -->
+                    <MenuItem
+                      Click="OnDeleteClick"
+                      Foreground="{DynamicResource DangerBrush}"
+                      Header="删除歌单" />
+                  </ui:IzumiMenuFlyout>
+                </ui:ToolButton.Flyout>
+              </ui:ToolButton>
+            </StackPanel>
+          </StackPanel>
+        </Grid>
+      </Border>
+
+      <ctl:TrackList Grid.Row="2" Margin="0,0,0,10" />
+    </Grid>
+  </Panel>
+</UserControl>

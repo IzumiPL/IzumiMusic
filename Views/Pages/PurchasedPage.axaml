@@ -1,0 +1,132 @@
+<UserControl
+  x:Class="IzumiMusic.Views.Pages.PurchasedPage"
+  x:DataType="pvm:PurchasedPageViewModel"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:ctl="using:IzumiMusic.Views.Controls"
+  xmlns:models="using:IzumiMusic.Models"
+  xmlns:pvm="using:IzumiMusic.ViewModels.Pages"
+  xmlns:ui="https://izumiui.dev"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+  <!--
+    已购音乐：分「单曲 / 专辑」两段。
+    单曲复用曲目表；专辑是一面卡片墙，点一张就整张播。
+    两段各自有空状态：这个账号可能买过单曲、没买过专辑，不能混成一句「空空如也」。
+  -->
+  <Grid RowDefinitions="Auto,Auto,*">
+
+    <ctl:PageHeader Grid.Row="0" />
+
+    <ui:SegmentedBar
+      Grid.Row="1"
+      Margin="2,0,0,12"
+      SelectedIndex="{Binding CurrentPageIndex}">
+      <ui:SegmentedBar.Styles>
+        <Style Selector="ui|SegmentedBarItem:selected">
+          <Setter Property="Foreground" Value="{DynamicResource PrimaryBrush}" />
+        </Style>
+      </ui:SegmentedBar.Styles>
+      <ui:SegmentedBarItem Content="单曲" />
+      <ui:SegmentedBarItem Content="专辑" />
+    </ui:SegmentedBar>
+
+    <ctl:TrackList
+      Grid.Row="2"
+      IsVisible="{Binding IsSongTab}"
+      Margin="0,0,0,16" />
+
+    <Panel Grid.Row="2" IsVisible="{Binding IsAlbumTab}">
+      <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+        <ItemsControl ItemsSource="{Binding Albums}" Margin="0,0,6,16">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <WrapPanel Orientation="Horizontal" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="models:AlbumCard">
+              <Button
+                Classes="card"
+                Command="{Binding $parent[UserControl].((pvm:PurchasedPageViewModel)DataContext).PlayAlbumCommand}"
+                CommandParameter="{Binding}"
+                Margin="0,0,14,10"
+                ToolTip.Tip="{Binding Name}">
+                <StackPanel Spacing="8" Width="156">
+                  <Border
+                    Background="{DynamicResource SurfaceMutedBrush}"
+                    ClipToBounds="True"
+                    CornerRadius="12"
+                    Height="156"
+                    Width="156">
+                    <Panel>
+                      <ui:Icon
+                        Foreground="{DynamicResource ForegroundTertiaryBrush}"
+                        Height="36"
+                        HorizontalAlignment="Center"
+                        Source="{x:Static ui:IzumiIcon.Album}"
+                        VerticalAlignment="Center"
+                        Width="36" />
+                      <Image
+                        IsVisible="{Binding HasCover}"
+                        Source="{Binding Cover}"
+                        Stretch="UniformToFill" />
+                      <Panel Classes="cardPlay">
+                        <Border Background="#59000000" />
+                        <Border
+                          Background="{DynamicResource PrimaryBrush}"
+                          CornerRadius="20"
+                          Height="40"
+                          HorizontalAlignment="Center"
+                          VerticalAlignment="Center"
+                          Width="40">
+                          <ui:Icon
+                            Foreground="{DynamicResource ForegroundOnBrush}"
+                            Height="16"
+                            HorizontalAlignment="Center"
+                            Source="{x:Static ui:IzumiIcon.Play}"
+                            VerticalAlignment="Center"
+                            Width="16" />
+                        </Border>
+                      </Panel>
+                    </Panel>
+                  </Border>
+                  <StackPanel Spacing="2">
+                    <TextBlock
+                      FontSize="12.5"
+                      Foreground="{DynamicResource ForegroundBrush}"
+                      Text="{Binding Name}"
+                      TextTrimming="CharacterEllipsis" />
+                    <TextBlock
+                      FontSize="10.5"
+                      Foreground="{DynamicResource ForegroundTertiaryBrush}"
+                      Text="{Binding Artist}"
+                      TextTrimming="CharacterEllipsis" />
+                  </StackPanel>
+                </StackPanel>
+              </Button>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+
+      <StackPanel
+        HorizontalAlignment="Center"
+        IsVisible="{Binding AlbumEmptyVisible}"
+        MaxWidth="380"
+        Spacing="8"
+        VerticalAlignment="Center">
+        <ui:Icon
+          Foreground="{DynamicResource ForegroundTertiaryBrush}"
+          Height="40"
+          HorizontalAlignment="Center"
+          Source="{x:Static ui:IzumiIcon.Album}"
+          Width="40" />
+        <TextBlock
+          Classes="hint"
+          Text="这个账号还没有买过数字专辑，切到「单曲」看看"
+          TextAlignment="Center"
+          TextWrapping="Wrap" />
+      </StackPanel>
+    </Panel>
+  </Grid>
+</UserControl>

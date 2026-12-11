@@ -1,0 +1,12 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:pvm="using:IzumiMusic.ViewModels.Pages"
+             xmlns:ctl="using:IzumiMusic.Views.Controls"
+             x:Class="IzumiMusic.Views.Pages.SearchPage"
+             x:DataType="pvm:SearchPageViewModel">
+
+    <Grid RowDefinitions="Auto,*">
+        <ctl:PageHeader Grid.Row="0" />
+        <ctl:TrackList Grid.Row="1" Margin="0,0,0,16" />
+    </Grid>
+</UserControl>

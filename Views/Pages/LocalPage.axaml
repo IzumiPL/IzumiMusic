@@ -1,0 +1,20 @@
+<UserControl
+  x:Class="IzumiMusic.Views.Pages.LocalPage"
+  x:DataType="pvm:LocalPageViewModel"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:ctl="using:IzumiMusic.Views.Controls"
+  xmlns:pvm="using:IzumiMusic.ViewModels.Pages"
+  xmlns:ui="https://izumiui.dev"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+  <!--
+    本地音乐页：和歌单页一样只有「页头 + 列表」两层。
+    页头的刷新按钮就是重新扫描——用户往目录里加了歌，点一下就能看到。
+  -->
+  <Grid RowDefinitions="Auto,*">
+
+    <ctl:PageHeader Grid.Row="0" />
+
+    <ctl:TrackList Grid.Row="1" Margin="0,0,0,10" />
+  </Grid>
+</UserControl>
