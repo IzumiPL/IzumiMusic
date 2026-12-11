@@ -1,0 +1,24 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:IzumiMusic.ViewModels"
+             x:Class="IzumiMusic.Views.Dialogs.RenamePlaylistDialogView"
+             x:DataType="vm:MainViewModel">
+
+    <!--  改歌单名表单。标题由 ActionDialog 提供（带原歌单名），这里只有输入与报错。  -->
+    <StackPanel Spacing="8">
+        <TextBlock
+            Classes="h4"
+            Text="请输入新的歌单名, 会同步更改QQ音乐的歌单名"
+            TextWrapping="Wrap" />
+        <TextBox
+            FontSize="13"
+            MaxLength="20"
+            Text="{Binding RenameText}" />
+        <TextBlock
+            FontSize="11"
+            Foreground="{DynamicResource DangerBrush}"
+            IsVisible="{Binding HasRenameError}"
+            Text="{Binding RenameError}"
+            TextWrapping="Wrap" />
+    </StackPanel>
+</UserControl>
