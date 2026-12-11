@@ -1,0 +1,48 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <OutputType>WinExe</OutputType>
+        <TargetFramework>net10.0</TargetFramework>
+        <Nullable>enable</Nullable>
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+        <ApplicationManifest>app.manifest</ApplicationManifest>
+        <!-- 任务栏 / 资源管理器里显示的 exe 图标：和窗口、托盘用同一个 Assets\app.ico。 -->
+        <ApplicationIcon>Assets\app.ico</ApplicationIcon>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <Folder Include="Models\" />
+        <AvaloniaResource Include="Assets\**" />
+        <Folder Include="Utils\" />
+    </ItemGroup>
+
+    <PropertyGroup>
+        <PublishAot>true</PublishAot>
+        <!-- 裁剪未使用的程序集，减小发布体积 -->
+        <PublishTrimmed>true</PublishTrimmed>
+        <!-- 裁剪模式：full 为最激进，移除所有未使用的代码  partial -->
+        <TrimMode>partial</TrimMode>
+        <!-- 剥离调试符号文件(.pdb)，进一步减小体积 -->
+        <StripSymbols>true</StripSymbols>
+        <!-- 禁用调试支持，移除调试相关代码 -->
+        <DebuggerSupport>false</DebuggerSupport>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Avalonia" />
+        <PackageReference Include="Avalonia.Desktop" />
+        <PackageReference Include="Tmds.DBus.Protocol" />
+        <PackageReference Include="AvaloniaUI.DiagnosticsSupport">
+            <IncludeAssets Condition="'$(Configuration)' != 'Debug'">None</IncludeAssets>
+            <PrivateAssets Condition="'$(Configuration)' != 'Debug'">All</PrivateAssets>
+        </PackageReference>
+        <PackageReference Include="CommunityToolkit.Mvvm" />
+        <PackageReference Include="Hexa.NET.MiniAudio" VersionOverride="1.0.1" />
+        <PackageReference Include="InputSharpHook" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="../IzumiUI/src/IzumiUI/IzumiUI.csproj" />
+        <ProjectReference Include="../IzumiUI/src/IzumiUI.Fonts/IzumiUI.Fonts.csproj" />
+    </ItemGroup>
+</Project>
+
