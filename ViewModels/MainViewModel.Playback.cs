@@ -185,7 +185,7 @@ public partial class MainViewModel
     private void ToggleShuffle()
     {
         IsShuffleOn = !IsShuffleOn;
-        Say(IsShuffleOn ? "随机播放: 开" : "随机播放: 关");
+        InfoBarService.Info(IsShuffleOn ? "随机播放: 开" : "随机播放: 关");
     }
 
     [ObservableProperty]
@@ -216,7 +216,7 @@ public partial class MainViewModel
             RepeatMode.All => RepeatMode.One,
             _ => RepeatMode.Off,
         };
-        Say($"循环：{RepeatTip}");
+        InfoBarService.Info($"循环：{RepeatTip}");
     }
 
     // ---------------------------------------------------------------- 播放列表抽屉
@@ -378,7 +378,6 @@ public partial class MainViewModel
         SyncQueueView();
         MarkNowPlaying();
         PublishPlayback();
-        SetStatus($"上次听到 {Format(_resumeMs)}，按播放接着听");
 
         var generation = _playGeneration;
         _ = LoadNowPlayingCoverAsync(row, generation);
@@ -430,7 +429,7 @@ public partial class MainViewModel
 
         if (_queue.Contains(row))
         {
-            SayWarn($"「{row.Title}」已经在播放列表里了");
+            InfoBarService.Warn($"「{row.Title}」已经在播放列表里了");
             return Task.CompletedTask;
         }
 
@@ -439,7 +438,7 @@ public partial class MainViewModel
             _queueIndex = 0;
 
         SyncQueueView();
-        SaySuccess($"已添加到播放列表（第 {_queue.Count} 首）");
+        InfoBarService.Success($"已添加到播放列表（第 {_queue.Count} 首）");
         return Task.CompletedTask;
     }
 
@@ -467,7 +466,7 @@ public partial class MainViewModel
             _queueIndex = _queue.Count - 1;
 
         SyncQueueView();
-        Say($"已从播放列表移除「{row.Title}」");
+        InfoBarService.Info($"已从播放列表移除「{row.Title}」");
     }
 
     // ---------------------------------------------------------------- 播放
@@ -514,13 +513,13 @@ public partial class MainViewModel
         var tracks = CurrentPage.Tracks;
         if (tracks.Count == 0)
         {
-            SayWarn("列表是空的，先刷新一下");
+            InfoBarService.Warn("列表是空的，先刷新一下");
             return;
         }
 
         await PlayCoreAsync(tracks[Random.Shared.Next(tracks.Count)], rebuildQueue: true);
         ShuffleQueueAroundCurrent();
-        Say($"随机播放（共 {_queue.Count} 首）");
+        InfoBarService.Info($"随机播放（共 {_queue.Count} 首）");
     }
 
     /// <summary>把当前曲目钉在队首，其余打乱顺序。</summary>
@@ -554,14 +553,14 @@ public partial class MainViewModel
         row ??= Selected;
         if (row is null)
         {
-            SayWarn("先选一首歌");
+            InfoBarService.Warn("先选一首歌");
             return;
         }
 
         if (row.NeedsVip && !IsLoggedIn)
         {
             // 匿名状态下 vkey 一定返回空 purl，提前说清楚并指路，比点了没反应好。
-            SayWarn($"「{row.Title}」需要绿钻：点左下角头像登录");
+            InfoBarService.Warn($"「{row.Title}」需要绿钻：点左下角头像登录");
             await SkipAfterFailureAsync(row);
             return;
         }
@@ -583,7 +582,6 @@ public partial class MainViewModel
         }
 
         Selected = row;
-        SetStatus(row.Track.IsLocal ? "打开本地文件…" : "取播放地址…");
         PlaybackSession? session = null;
         try
         {
@@ -640,14 +638,13 @@ public partial class MainViewModel
 
                     if (stream is null)
                     {
-                        SayWarn(IsLoggedIn
+                        InfoBarService.Warn(IsLoggedIn
                             ? "这个账号也拿不到：版权 / 地区限制，或会员已到期"
                             : "没有权限（VIP / 版权 / 地区）");
                         await SkipAfterFailureAsync(row);
                         return;
                     }
 
-                    SetStatus("缓冲中…");
                     session = await PlaybackSession.StartAsync(stream.Url, cacheKey, stream.Format);
                     if (generation != _playGeneration)
                     {
@@ -714,26 +711,16 @@ public partial class MainViewModel
                             PositionText = Format(pos);
                             Progress = Math.Clamp(pos / _durationMs, 0, 1);
                         }
-                        else
-                        {
-                            SetStatus("上次的位置跳不过去，从头开始");
-                        }
                     }
-                    catch (Exception ex)
+                    catch (Exception)
                     {
-                        SetStatus($"上次的位置跳不过去（{ex.Message}），从头开始");
+                        // 跳不过去就从头放：seek 失败不能让整首被判成「播放失败」而连跳几首。
                     }
                 }
             }
 
             IsPlaying = true;
             _failureStreak = 0;
-            SetStatus(quality switch
-            {
-                "本地文件" => "正在播放（本地文件）",
-                "缓存" => "正在播放（磁盘缓存，不走网络）",
-                _ => $"正在播放（{quality} 边下边播）",
-            });
         }
         catch (Exception ex)
         {
@@ -741,7 +728,7 @@ public partial class MainViewModel
             if (generation != _playGeneration)
                 return;
 
-            SayError($"播放失败：{ex.Message}");
+            InfoBarService.Error($"播放失败：{ex.Message}");
             await SkipAfterFailureAsync(row);
         }
     }
@@ -764,7 +751,7 @@ public partial class MainViewModel
         if (++_failureStreak > MaxFailureStreak)
         {
             _failureStreak = 0;
-            SayError("连续几首都放不出来, 先停在这里: 换一首试试, 或者检查网络");
+            InfoBarService.Error("连续几首都放不出来, 先停在这里: 换一首试试, 或者检查网络");
             return;
         }
 
@@ -787,7 +774,6 @@ public partial class MainViewModel
             return;
 
         _queueIndex = next;
-        SetStatus($"这首放不出来, 换下一首：{_queue[next].Title}");
 
         // 留一点时间让错误提示条露个面, 也免得几首坏歌连成一串瞬间刷过去。
         await Task.Delay(700);
@@ -834,7 +820,7 @@ public partial class MainViewModel
     {
         if (_session is not { } session)
         {
-            SayWarn("先播放一首歌再拖进度");
+            InfoBarService.Warn("先播放一首歌再拖进度");
             return;
         }
 
@@ -847,7 +833,6 @@ public partial class MainViewModel
 
         try
         {
-            SetStatus($"定位到 {Format(target)}…");
             var ok = await session.SeekAsync(target);
 
             if (generation != _playGeneration)
@@ -855,7 +840,7 @@ public partial class MainViewModel
 
             if (!ok)
             {
-                SayWarn("这首暂时跳不到这个位置");
+                InfoBarService.Warn("这首暂时跳不到这个位置");
                 return;
             }
 
@@ -864,7 +849,6 @@ public partial class MainViewModel
             PositionText = Format(pos);
             Progress = Math.Clamp(pos / _durationMs, 0, 1);
             UpdateLyricIndex(pos);
-            SetStatus($"已定位到 {Format(pos)}");
         }
         finally
         {
@@ -978,7 +962,7 @@ public partial class MainViewModel
 
             // 既没有播放队列、当前页也没曲目：以前这里直接 return，
             // 点了上一首/下一首静悄悄什么都不发生，看起来就像按钮坏了。
-            SayWarn("当前页面没有可以播放的歌曲");
+            InfoBarService.Warn("当前页面没有可以播放的歌曲");
             return;
         }
 
@@ -989,7 +973,7 @@ public partial class MainViewModel
             if (delta > 0 && await ExtendRadioForNextAsync())
                 return;
 
-            SayWarn(delta > 0
+            InfoBarService.Warn(delta > 0
                 ? IsRadioMode ? "电台暂时没有新歌了" : "已经是最后一首了"
                 : "已经是第一首了");
             return;
@@ -1052,14 +1036,10 @@ public partial class MainViewModel
                        && (total is null || _session.ReceivedBytes >= total)
                        && pos >= _durationMs * 0.8;
 
-        if (finished)
-        {
-            SetStatus("播完了");
-        }
-        else
+        if (!finished)
         {
             // 断流是用户要立刻知道的事（歌没放完），按错误弹，不混在普通提示里。
-            SayError(_session.Error is { } error
+            InfoBarService.Error(_session.Error is { } error
                 ? $"播放中断：{error}"
                 : total is { } t && _session.ReceivedBytes < t
                     ? $"播放中断：只收到 {_session.ReceivedBytes / 1024} / {t / 1024} KiB"

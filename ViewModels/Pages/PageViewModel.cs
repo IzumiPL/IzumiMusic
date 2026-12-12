@@ -134,7 +134,7 @@ public abstract partial class PageViewModel : ObservableObject
     protected void FailStatus(string text)
     {
         Status = text;
-        AppMessage.SayError(text);
+        InfoBarService.Error(text);
     }
 
     [ObservableProperty]

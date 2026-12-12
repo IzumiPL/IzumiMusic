@@ -339,16 +339,16 @@ public partial class MainViewModel
 
             ApplyAccount();
             IsLoginOpen = false;
-            // 换票回包里带了昵称，状态条就别再报 QQ 号了。
+            // 换票回包里带了昵称，提示条就别再报 QQ 号了。
             var who = session.Nickname.Length > 0 ? session.Nickname : session.Uin;
             Console.WriteLine($"[扫码登录] 成功：{who}（{session.Uin} / {session.Membership}）");
-            Status = info?.Membership switch
+            InfoBarService.Success(info?.Membership switch
             {
                 "super" => $"已登录 {who}：超级会员，会员曲与无损都能播",
                 "green" => $"已登录 {who}：绿钻，会员曲可播",
                 "free" => $"已登录 {who}：普通用户，会员曲仍无权限",
                 _ => $"已登录 {who}：会员状态未知，试着播一首看看",
-            };
+            });
 
             // 登录后这三个地方都该有内容了：歌单先预取，心形索引重建，当前页重拉。
             PageCatalog.Current.InvalidateAll();
@@ -415,7 +415,7 @@ public partial class MainViewModel
 
         PageCatalog.Current.InvalidateAll();
 
-        SaySuccess("已退出登录，回到匿名试听");
+        InfoBarService.Success("已退出登录，回到匿名试听");
 
         if (PageCatalog.Current.CurrentPage is { NeedsLogin: true } current)
             await PageCatalog.Current.ActivateAsync(current.Kind, force: true);

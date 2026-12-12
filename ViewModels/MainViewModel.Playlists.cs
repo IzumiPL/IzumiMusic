@@ -72,7 +72,7 @@ public partial class MainViewModel
     {
         if (!IsLoggedIn)
         {
-            SayWarn("登录后才能新建歌单");
+            InfoBarService.Warn("登录后才能新建歌单");
             return;
         }
 
@@ -119,7 +119,7 @@ public partial class MainViewModel
             // 两条路各自只做一件事，免得同一个弹窗被关两次。
             AppMessage.Send(new PlaylistReloadRequestMessage(tid, Force: true));
 
-            SaySuccess($"已创建歌单「{name}」");
+            InfoBarService.Success($"已创建歌单「{name}」");
         }
         catch (Exception ex)
         {
@@ -147,7 +147,7 @@ public partial class MainViewModel
         }
         catch (Exception ex)
         {
-            SayWarn($"歌单建好了, 封面没同步上去: {ex.Message}");
+            InfoBarService.Warn($"歌单建好了, 封面没同步上去: {ex.Message}");
         }
 
         AppSettings.Current.SetPlaylistCover(tid, path);
@@ -184,13 +184,13 @@ public partial class MainViewModel
     {
         if (PlaylistCatalog.Current.Selected is not { } playlist)
         {
-            SayWarn("先选一个歌单");
+            InfoBarService.Warn("先选一个歌单");
             return;
         }
 
         if (playlist.IsFavorite)
         {
-            SayWarn("「我喜欢」是内置歌单，改不了名字");
+            InfoBarService.Warn("「我喜欢」是内置歌单，改不了名字");
             return;
         }
 
@@ -230,7 +230,7 @@ public partial class MainViewModel
         {
             await QQMusicClient.RenamePlaylistAsync(playlist.Brief.DissId, name);
             AppMessage.Send(new PlaylistRenamedMessage(playlist, name));
-            SaySuccess($"已改名为「{name}」");
+            InfoBarService.Success($"已改名为「{name}」");
         }
         catch (Exception ex)
         {

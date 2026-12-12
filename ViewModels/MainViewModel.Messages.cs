@@ -2,7 +2,6 @@ using System;
 using System.Linq;
 using System.Threading.Tasks;
 using IzumiMusic.Messaging;
-using IzumiMusic.Services;
 using IzumiMusic.Services.Runtime;
 
 namespace IzumiMusic.ViewModels;
@@ -70,32 +69,6 @@ public partial class MainViewModel
 
         AppMessage.Handle<LoginRequestMessage>(this, _ => OpenLogin());
         AppMessage.Handle<LogoutRequestMessage>(this, m => { _ = LogoutAsync(); });
-
-        // ---------------------------------------------------------- 状态与提示
-
-        AppMessage.Handle<StatusMessage>(this, message =>
-        {
-            SetStatus(message.Text);
-
-            if (!message.InfoBar)
-                return;
-
-            switch (message.Level)
-            {
-                case StatusLevel.Success:
-                    InfoBarService.InfoBarManager.Success("成功", message.Text);
-                    break;
-                case StatusLevel.Warning:
-                    InfoBarService.InfoBarManager.Warning("警告", message.Text);
-                    break;
-                case StatusLevel.Error:
-                    InfoBarService.InfoBarManager.Error("错误", message.Text, duration: 5200);
-                    break;
-                default:
-                    InfoBarService.InfoBarManager.Information("提示", message.Text);
-                    break;
-            }
-        });
 
         // ---------------------------------------------------------- 弹窗
 

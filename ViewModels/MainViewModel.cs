@@ -317,59 +317,16 @@ public partial class MainViewModel : ViewModelBase, IDisposable
 
     /// <summary>
     /// 当前页面的状态文案（列表在拉什么、加载到几首）。
-    /// 界面上不再有常驻的状态栏：操作结果走提示条弹出来，
-    /// 这里只剩「加载遮罩上那句说明」和自检脚本读的值，所以别再往这里塞操作结果。
+    /// 只读：页面自己写自己的，外壳不再往这里塞操作结果（操作结果一律弹提示条）。
+    /// 保留它是给加载遮罩和命令行自检读的。
     /// </summary>
-    public string Status
-    {
-        get => PageCatalog.Current.CurrentPage?.Status ?? "";
-        set
-        {
-            if (PageCatalog.Current.CurrentPage is { } page)
-                page.Status = value;
-        }
-    }
+    public string Status => PageCatalog.Current.CurrentPage?.Status ?? "";
 
     public bool IsBusy => PageCatalog.Current.CurrentPage?.IsBusy ?? false;
 
-    /// <summary>
-    /// 只写状态、不弹提示条。播放流程（取地址 → 缓冲 → 开播 → 定位 → 播完）全都走这里：
-    /// 那是点了播放之后必然发生的一串事，弹条只会挡住列表，出问题才值得打断视线。
-    /// 状态本身还得写，<c>--seekcheck</c> / <c>--autonextcheck</c> 靠读它判断流程走到哪一步。
-    /// </summary>
-    public void SetStatus(string status) => Status = status;
-
-    /// <summary>
-    /// 报一条普通操作结果（复制成功、切了随机、换了桌面歌词…）。写状态 + 弹提示条。
-    /// title 是等级标签，具体消息放在 content，条子上呈现为「标题 + 正文」两行。
-    /// </summary>
-    public void Say(string status)
-    {
-        SetStatus(status);
-        InfoBarService.InfoBarManager.Information("提示", status);
-    }
-
-    /// <summary>干成了：歌单建好、改名成功、退出登录。绿色那条。</summary>
-    public void SaySuccess(string status)
-    {
-        SetStatus(status);
-        InfoBarService.InfoBarManager.Success("成功", status);
-    }
-
-    /// <summary>提醒：用户还差一步才能得到他想要的结果（没登录、点了空的队列）。</summary>
-    public void SayWarn(string status)
-    {
-        SetStatus(status);
-        InfoBarService.InfoBarManager.Warning("警告", status);
-    }
-
-    /// <summary>失败：接口报错、播放中断这类，图标和颜色要一眼能分出来。</summary>
-    public void SayError(string status)
-    {
-        SetStatus(status);
-        // 库的 Error 默认 isClosable=true / duration=-1（常驻），给个时长让它自己走。
-        InfoBarService.InfoBarManager.Error("错误", status, duration: 5200);
-    }
+    // 提示条不在这里：报结果直接在调用处写 InfoBarService.Info / Success / Warn / Error。
+    // 以前这里有一层 Say/SaySuccess/SayWarn/SayError 的转发（再往前还经过一条 StatusMessage），
+    // 三跳之后调用方看不出「这句话到底会不会弹条」，删掉之后一眼能看出来。
 
     // ---------------------------------------------------------------- 我喜欢：全局索引
 

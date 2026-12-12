@@ -36,13 +36,13 @@ public partial class MainViewModel
         // 本地文件没有 mid，「我喜欢」是账号里的在线歌单，塞不进去。
         if (row.Track.IsLocal)
         {
-            SayWarn("本地文件不能收藏到「我喜欢」");
+            InfoBarService.Warn("本地文件不能收藏到「我喜欢」");
             return;
         }
 
         if (!IsLoggedIn)
         {
-            SayWarn("登录后才能收藏到「我喜欢」");
+            InfoBarService.Warn("登录后才能收藏到「我喜欢」");
             return;
         }
 
@@ -54,7 +54,7 @@ public partial class MainViewModel
         try
         {
             await QQMusicClient.SetLikedAsync(row.Track, target);
-            SaySuccess(target ? $"已收藏「{row.Title}」" : $"已从「我喜欢」移除「{row.Title}」");
+            InfoBarService.Success(target ? $"已收藏「{row.Title}」" : $"已从「我喜欢」移除「{row.Title}」");
 
             // 正停在「我喜欢」页时取消收藏，这一行就该从当前列表里消失，
             // 不然用户看到的是「心空了但歌还在」。
@@ -69,7 +69,7 @@ public partial class MainViewModel
         catch (Exception ex)
         {
             SetLikedLocal(row.Track, !target);
-            SayError($"收藏失败：{ex.Message}");
+            InfoBarService.Error($"收藏失败：{ex.Message}");
         }
     }
 
@@ -103,20 +103,20 @@ public partial class MainViewModel
     {
         if (row.Track.IsLocal)
         {
-            SayWarn("本地文件不能加进在线歌单");
+            InfoBarService.Warn("本地文件不能加进在线歌单");
             return;
         }
 
         if (!IsLoggedIn)
         {
-            SayWarn("登录后才能改歌单");
+            InfoBarService.Warn("登录后才能改歌单");
             return;
         }
 
         var dirId = playlist.IsFavorite ? QQMusicClient.FavoriteDirId : playlist.Brief.DirId;
         if (dirId <= 0)
         {
-            SayWarn($"「{playlist.Name}」没有可用的编号，先刷新一下歌单");
+            InfoBarService.Warn($"「{playlist.Name}」没有可用的编号，先刷新一下歌单");
             return;
         }
 
@@ -124,7 +124,7 @@ public partial class MainViewModel
         // 不拦的话用户看到「已加进 XX」，切过去一看还是原来那几首。
         if (await IsAlreadyInPlaylistAsync(playlist, row.Track))
         {
-            SayWarn($"「{row.Title}」已经在「{playlist.Name}」里了");
+            InfoBarService.Warn($"「{row.Title}」已经在「{playlist.Name}」里了");
             return;
         }
 
@@ -136,11 +136,11 @@ public partial class MainViewModel
             if (playlist.IsFavorite)
                 SetLikedLocal(row.Track, true);
 
-            SaySuccess($"已把「{row.Title}」加进「{playlist.Name}」");
+            InfoBarService.Success($"已把「{row.Title}」加进「{playlist.Name}」");
         }
         catch (Exception ex)
         {
-            SayError($"加进歌单失败：{ex.Message}");
+            InfoBarService.Error($"加进歌单失败：{ex.Message}");
         }
     }
 
@@ -187,14 +187,14 @@ public partial class MainViewModel
     {
         if (PlaylistCatalog.Current.Selected is not { } playlist)
         {
-            SayWarn("当前没有打开的歌单");
+            InfoBarService.Warn("当前没有打开的歌单");
             return;
         }
 
         var dirId = playlist.IsFavorite ? QQMusicClient.FavoriteDirId : playlist.Brief.DirId;
         if (dirId <= 0)
         {
-            SayWarn($"「{playlist.Name}」没有可用的编号，先刷新一下");
+            InfoBarService.Warn($"「{playlist.Name}」没有可用的编号，先刷新一下");
             return;
         }
 
@@ -207,11 +207,11 @@ public partial class MainViewModel
                 SetLikedLocal(row.Track, false);
 
             DropRow(row);
-            SaySuccess($"已从「{playlist.Name}」移除「{row.Title}」");
+            InfoBarService.Success($"已从「{playlist.Name}」移除「{row.Title}」");
         }
         catch (Exception ex)
         {
-            SayError($"移除失败：{ex.Message}");
+            InfoBarService.Error($"移除失败：{ex.Message}");
         }
     }
 
@@ -228,13 +228,13 @@ public partial class MainViewModel
 
         if (!row.Track.IsLocal)
         {
-            SayWarn("只有本地文件才能从列表里移除");
+            InfoBarService.Warn("只有本地文件才能从列表里移除");
             return Task.CompletedTask;
         }
 
         AppSettings.Current.HideLocalTrack(row.Track.LocalPath);
         DropRow(row);
-        SaySuccess($"已从本地列表移除「{row.Title}」, 到设置里可以恢复");
+        InfoBarService.Success($"已从本地列表移除「{row.Title}」, 到设置里可以恢复");
         return Task.CompletedTask;
     }
 
@@ -266,7 +266,7 @@ public partial class MainViewModel
     {
         if (string.IsNullOrWhiteSpace(keyword))
         {
-            SayWarn("这一项没有名字可搜");
+            InfoBarService.Warn("这一项没有名字可搜");
             return;
         }
 

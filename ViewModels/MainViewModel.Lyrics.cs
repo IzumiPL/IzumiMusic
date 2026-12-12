@@ -135,7 +135,7 @@ public partial class MainViewModel
     private void ToggleDesktopLyrics()
     {
         IsDesktopLyricsOpen = !IsDesktopLyricsOpen;
-        Say(IsDesktopLyricsOpen ? "桌面歌词：开" : "桌面歌词：关");
+        InfoBarService.Info(IsDesktopLyricsOpen ? "桌面歌词：开" : "桌面歌词：关");
 
         AppSettings.Current.DesktopLyricsIsVisible = IsDesktopLyricsOpen;
         AppSettings.Current.Save();

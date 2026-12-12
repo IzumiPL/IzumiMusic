@@ -6,6 +6,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using IzumiMusic.Messaging;
 using IzumiMusic.Models;
+using IzumiMusic.Services;
 using IzumiMusic.Services.QQMusic;
 using IzumiMusic.Services.Runtime;
 
@@ -133,13 +134,14 @@ public sealed partial class PurchasedPageViewModel : PageViewModel
         if (card is null)
             return;
 
-        AppMessage.SetStatus($"正在读取专辑「{card.Name}」…");
+        // 过程提示写自己的状态就够了（页头 / 加载遮罩会显示），不弹条、也不打扰别处。
+        Status = $"正在读取专辑「{card.Name}」…";
         try
         {
             var tracks = await QQMusicClient.GetAlbumSongsAsync(card.Info.AlbumMid);
             if (tracks.Count == 0)
             {
-                AppMessage.SayWarn("这张专辑读不到曲目，可能已经下架");
+                InfoBarService.Warn("这张专辑读不到曲目，可能已经下架");
                 return;
             }
 
@@ -147,11 +149,11 @@ public sealed partial class PurchasedPageViewModel : PageViewModel
                 .ToList();
 
             AppMessage.PlayList(rows);
-            AppMessage.SetStatus($"正在播放专辑「{card.Name}」（{rows.Count} 首）");
+            Status = $"正在播放专辑「{card.Name}」（{rows.Count} 首）";
         }
         catch (Exception ex)
         {
-            AppMessage.SayError($"读取专辑失败：{ex.Message}");
+            InfoBarService.Error($"读取专辑失败：{ex.Message}");
         }
     }
 }

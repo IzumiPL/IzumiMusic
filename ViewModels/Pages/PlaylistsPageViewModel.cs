@@ -343,25 +343,25 @@ public sealed partial class PlaylistsPageViewModel : PageViewModel
 
         if (SelectedPlaylist is not { } row)
         {
-            AppMessage.SayWarn("先选一个歌单");
+            InfoBarService.Warn("先选一个歌单");
             return false;
         }
 
         if (row.IsFavorite)
         {
-            AppMessage.SayWarn("「我喜欢」是内置歌单，删不掉");
+            InfoBarService.Warn("「我喜欢」是内置歌单，删不掉");
             return false;
         }
 
         if (IsRecommendedMode)
         {
-            AppMessage.SayWarn("这是别人的歌单，删不掉");
+            InfoBarService.Warn("这是别人的歌单，删不掉");
             return false;
         }
 
         if (row.Brief.DirId <= 0)
         {
-            AppMessage.SayWarn("这个歌单还没同步好，先刷新一下再删");
+            InfoBarService.Warn("这个歌单还没同步好，先刷新一下再删");
             return false;
         }
 
@@ -373,12 +373,12 @@ public sealed partial class PlaylistsPageViewModel : PageViewModel
 
             await LoadAsync(force: true);
 
-            AppMessage.SaySuccess($"已删除歌单「{row.Name}」");
+            InfoBarService.Success($"已删除歌单「{row.Name}」");
             return true;
         }
         catch (Exception ex)
         {
-            AppMessage.SayError($"删除歌单失败: {ex.Message}");
+            InfoBarService.Error($"删除歌单失败: {ex.Message}");
             return false;
         }
         finally
@@ -412,12 +412,12 @@ public sealed partial class PlaylistsPageViewModel : PageViewModel
         {
             await QQMusicClient.SetPlaylistCoverAsync(row.Brief.DirId, path);
             await row.ApplyPlaylistCoverAsync(path);
-            AppMessage.SaySuccess($"「{row.Name}」的封面已同步到 QQ 音乐");
+            InfoBarService.Success($"「{row.Name}」的封面已同步到 QQ 音乐");
             return true;
         }
         catch (Exception ex)
         {
-            AppMessage.SayError($"换封面失败: {ex.Message}");
+            InfoBarService.Error($"换封面失败: {ex.Message}");
             return false;
         }
         finally
@@ -431,13 +431,13 @@ public sealed partial class PlaylistsPageViewModel : PageViewModel
     {
         if (row.IsFavorite)
         {
-            AppMessage.SayWarn("「我喜欢」是内置歌单, 换不了封面");
+            InfoBarService.Warn("「我喜欢」是内置歌单, 换不了封面");
             return false;
         }
 
         if (IsRecommendedMode)
         {
-            AppMessage.SayWarn("这是别人的歌单, 换不了封面");
+            InfoBarService.Warn("这是别人的歌单, 换不了封面");
             return false;
         }
 

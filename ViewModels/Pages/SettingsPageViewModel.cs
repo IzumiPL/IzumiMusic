@@ -633,7 +633,7 @@ public sealed partial class SettingsPageViewModel : PageViewModel
             return;
 
         await RescanLocalAsync();
-        AppMessage.SaySuccess($"已恢复「{folder.Name}」里被移除的 {count} 首");
+        InfoBarService.Success($"已恢复「{folder.Name}」里被移除的 {count} 首");
     }
 
     public bool HasLocalFolder(string path) => LocalCatalog.Current.Has(path);
@@ -655,7 +655,7 @@ public sealed partial class SettingsPageViewModel : PageViewModel
     {
         if (LocalCatalog.Current.Has(path))
         {
-            AppMessage.SayWarn("这个目录已经在列表里了，同一份歌不会重复加");
+            InfoBarService.Warn("这个目录已经在列表里了，同一份歌不会重复加");
             return;
         }
 
@@ -844,7 +844,7 @@ public sealed partial class SettingsPageViewModel : PageViewModel
         await RefreshCacheUsageAsync();
 
         if (moved > 0)
-            AppMessage.SaySuccess($"缓存目录已换成「{CacheStore.Root}」，搬过去 {moved} 个文件");
+            InfoBarService.Success($"缓存目录已换成「{CacheStore.Root}」，搬过去 {moved} 个文件");
     }
 
     /// <summary>清空缓存（只删 image / audio 两个分区，缓存目录里别的东西不碰）。</summary>
@@ -853,7 +853,7 @@ public sealed partial class SettingsPageViewModel : PageViewModel
         var result = await CacheStore.ClearAsync();
         await RefreshCacheUsageAsync();
 
-        AppMessage.SaySuccess(result.RemovedFiles > 0
+        InfoBarService.Success(result.RemovedFiles > 0
             ? $"已清掉 {Size(result.FreedBytes)}，{result.RemovedFiles} 个文件"
             : "缓存本来就是空的");
     }
