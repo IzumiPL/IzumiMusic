@@ -6,7 +6,6 @@ using Avalonia.Markup.Xaml;
 using Avalonia.Styling;
 using Avalonia.Threading;
 #if DEBUG
-using IzumiMusic.Cli;
 #endif
 using IzumiMusic.Services;
 using IzumiMusic.Utils;
@@ -17,19 +16,38 @@ namespace IzumiMusic;
 
 public partial class App : Application
 {
-    private readonly DispatcherTimer _memoryDispatcherTimer = new DispatcherTimer() { Interval = TimeSpan.FromSeconds(120) };
+    // 30 秒一轮维护：先把闲置的封面 / 页面数据放掉，再决定要不要把内存还给系统。
+    // 扫描本身只是遍历两个字典，比一轮 GC 便宜得多，所以频率可以比回收高。
+    private readonly DispatcherTimer _maintenanceTimer = new() { Interval = TimeSpan.FromSeconds(30) };
+
+    private int _maintenanceTicks;
 
     public override void Initialize()
     {
         AvaloniaXamlLoader.Load(this);
 
-        InitializeMemoryTimer();        
+        InitializeMaintenanceTimer();
     }
 
-    private void InitializeMemoryTimer()
+    private void InitializeMaintenanceTimer()
     {
-        _memoryDispatcherTimer.Tick += (_, _) => MemoryTrim.Request();
-        _memoryDispatcherTimer.Start();
+        _maintenanceTimer.Tick += OnMaintenance;
+        _maintenanceTimer.Start();
+    }
+
+    private void OnMaintenance(object? sender, EventArgs e)
+    {
+        var released = IdleRelease.Sweep();
+
+        // 真放掉了东西才值得再收一趟（GC 最贵）；什么都没有时不打扰。
+        // 另外每 4 轮（2 分钟）无条件收一次，维持原来「隔一阵回收一次」的节奏。
+        _maintenanceTicks++;
+
+        if (released || _maintenanceTicks % 4 == 0)
+        {
+            MemoryTrim.Request();
+            Console.WriteLine($"Release Memory: {DateTime.UtcNow.ToString("HH:mm:ss")}");
+        }   
     }
 
     public override void OnFrameworkInitializationCompleted()
@@ -169,7 +187,7 @@ public partial class App : Application
             try
             {
                 await Task.Delay(600);
-                var code = await ScrollCheck.RunAsync(window, vm);
+                var code = await Cli.ScrollCheck.RunAsync(window, vm);
                 vm.Dispose();
                 desktop.Shutdown(code);
             }
@@ -834,7 +852,7 @@ public partial class App : Application
             try
             {
                 await Task.Delay(600); // 等窗口和列表布局就绪
-                var code = await PlaybackStress.RunAsync(vm, Program.StressQuery ?? "城南花已开");
+                var code = await Cli.PlaybackStress.RunAsync(vm, Program.StressQuery ?? "城南花已开");
                 vm.Dispose();
                 desktop.Shutdown(code);
             }
@@ -864,11 +882,11 @@ public partial class App : Application
         {
             try
             {
-                await UiShot.CaptureAsync(window, vm, shotPath, Program.ShotQuery,
+                await Cli.UiShot.CaptureAsync(window, vm, shotPath, Program.ShotQuery,
                     Program.ShotPlay, Program.ShotLoginPanel, Program.ShotLoginProvider,
                     Program.ShotPage, Program.HoverRow);
 
-                desktop.Shutdown(0);
+                desktop.Shutdown();
             }
             catch (Exception ex)
             {

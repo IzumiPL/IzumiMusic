@@ -63,6 +63,9 @@ public abstract partial class PageViewModel : ObservableObject
             if (Kind != message.Page)
                 return;
 
+            // 记下「最近一次被切到」，闲置释放按它判断这一页还能不能留着数据。
+            _lastActiveUtc = DateTime.UtcNow;
+
             message.Completion = LoadAsync(message.Force);
         });
 
@@ -189,6 +192,55 @@ public abstract partial class PageViewModel : ObservableObject
     protected bool Loaded => _loaded;
 
     protected void MarkLoaded() => _loaded = true;
+
+    // ---------------------------------------------------------------- 闲置释放
+
+    /// <summary>最后一次被切到的时间（UTC）。</summary>
+    private DateTime _lastActiveUtc = DateTime.UtcNow;
+
+    /// <summary>
+    /// 多久没被切到过了。当前页一律算 0：用户正看着它，里面的图和数据都在用。
+    /// </summary>
+    public TimeSpan InactiveFor =>
+        ReferenceEquals(PageCatalog.Current.CurrentPage, this)
+            ? TimeSpan.Zero
+            : DateTime.UtcNow - _lastActiveUtc;
+
+    /// <summary>
+    /// 这一页手上有没有值得放掉的东西。派生页面有卡片、大图的要一起算进来，
+    /// 否则「曲目表是空的」会被当成「已经释放过」，卡片里的封面就一直留着。
+    /// </summary>
+    protected virtual bool HasCachedData => _loaded || Tracks.Count > 0;
+
+    /// <summary>
+    /// 闲置太久就把这一页的数据放掉：曲目行（连同封面）、派生页面自己的卡片，
+    /// 并把「已加载」作废——下次切回来走正常加载路径重新取。
+    ///
+    /// 只在当前不显示的页面上调用（<see cref="PageCatalog.TrimIdlePages"/> 保证），
+    /// 所以不会有「列表在用户眼前突然变空」的情况。
+    /// </summary>
+    public bool ReleaseIdleData(TimeSpan idle)
+    {
+        if (idle <= TimeSpan.Zero || InactiveFor < idle || !HasCachedData)
+            return false;
+
+        // 还在路上的加载 / 封面下载先停掉，否则刚放完又有一批行被塞回来。
+        _loadCts?.Cancel();
+        ClearTracks();
+
+        ReleasePageData();
+        Invalidate();
+        Status = "";
+
+        // 放完之后重置计时：免得同一份「已经空了的页面」每轮扫描都被判一次。
+        _lastActiveUtc = DateTime.UtcNow;
+        return true;
+    }
+
+    /// <summary>派生页面在这里放自己的卡片 / 大图（曲目行由基类统一清）。</summary>
+    protected virtual void ReleasePageData()
+    {
+    }
 
     /// <summary>
     /// 统一的「取列表 → 换列表 → 报状态」。失败也走同一条路：

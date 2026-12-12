@@ -58,22 +58,34 @@ public static class HomeCheck
         if (gate is null)
             return Fail("找不到首页底部登录引导卡片 LoginGate");
 
-        var originalLogin = vm.IsLoggedIn;
+        // 页面读的是共享的 AccountState（解耦之后不再读外壳），所以这里必须改那一份；
+        // 光改 vm.IsLoggedIn 只会让外壳自己以为登录了，页面上的门禁纹丝不动。
+        var account = Services.Runtime.AccountState.Current;
+        var original = (account.IsLoggedIn, account.Nickname, account.Subtitle,
+                        account.MembershipTag, account.IsVip, account.AvatarInitial);
+        var originalShellLogin = vm.IsLoggedIn;
+
         try
         {
             vm.IsLoggedIn = false;
+            account.Apply(false, "未登录", "登录后可听会员曲", "", false, "?");
+
             if (!gate.IsVisible)
                 return Fail("未登录时「同步你的音乐」卡片应可见");
             Console.WriteLine("未登录：同步你的音乐 / 扫码登录 可见");
 
             vm.IsLoggedIn = true;
+            account.Apply(true, "自检", "QQ 登录", "vip", true, "自");
+
             if (gate.IsVisible)
                 return Fail("登录后「同步你的音乐」卡片应隐藏");
             Console.WriteLine("已登录：同步你的音乐 / 扫码登录 隐藏");
         }
         finally
         {
-            vm.IsLoggedIn = originalLogin;
+            vm.IsLoggedIn = originalShellLogin;
+            account.Apply(original.IsLoggedIn, original.Nickname, original.Subtitle,
+                          original.MembershipTag, original.IsVip, original.AvatarInitial);
         }
 
         return 0;
@@ -93,20 +105,19 @@ public static class HomeCheck
             return Fail("找不到电台卡片的耳机 / 封面 / 播放键三层");
 
         var radio = vm.RadioPage;
-        var originalMode = vm.IsRadioMode;
-        var originalTrack = vm.CurrentTrack;
-        var originalCover = vm.LyricsCover;
-        var originalPlaying = vm.IsPlaying;
+
+        // 卡片读的是 PlaybackSnapshot（解耦之后不再读外壳），所以这里改快照、最后整份写回，
+        // 而不是去改 vm 上的那几个镜像属性。
+        var snapshot = Services.Runtime.PlaybackSnapshot.Current;
+        var original = (snapshot.NowPlayingKey, snapshot.Track, snapshot.IsPlaying, snapshot.IsRadioMode,
+                        snapshot.LyricsCover, snapshot.QueueCount, snapshot.Title, snapshot.Artist);
 
         try
         {
             // 没开台：只有耳机占位，卡片写着「听见更多好音乐」。
-            // 同时把外壳设成「在放别的歌单」——这是最容易出错的一种状态：
+            // 同时把快照设成「在放别的歌单」——这是最容易出错的一种状态：
             // 卡片不归电台管，主按钮就该是播放键，不能跟着全局状态显示暂停。
-            vm.IsRadioMode = false;
-            vm.CurrentTrack = null;
-            vm.LyricsCover = null;
-            vm.IsPlaying = true;
+            snapshot.Publish("", null, true, false, null, 0, "别人的歌", "别人的歌手");
             Dispatcher.UIThread.RunJobs();
 
             if (radio.OnAir || radio.HasCover)
@@ -121,12 +132,11 @@ public static class HomeCheck
                 return Fail($"没开台时主按钮文案应是「开始收听」，实际是「{radio.PrimaryText}」");
             Console.WriteLine("没开台：耳机占位 + 「听见更多好音乐」，主按钮是播放键（不受全局播放状态影响）");
 
-            // 开台：卡片换成当前这首，封面盖住耳机。上一步特意把 IsPlaying 设成了 true，
+            // 开台：卡片换成当前这首，封面盖住耳机。上一步特意把播放态设成了 true，
             // 这里先落回「开台但暂停」，否则测不出「没在放」那一档。
-            vm.IsPlaying = false;
-            vm.CurrentTrack = new TrackRow(1, new Track { Mid = "homecheck", Name = "自检占位" });
-            vm.IsRadioMode = true;
-            vm.LyricsCover = new RenderTargetBitmap(new PixelSize(2, 2), new Vector(96, 96));
+            var row = new TrackRow(1, new Track { Mid = "homecheck", Name = "自检占位" });
+            var art = new RenderTargetBitmap(new PixelSize(2, 2), new Vector(96, 96));
+            snapshot.Publish("homecheck", row, false, true, art, 3, "自检占位", "自检歌手");
             Dispatcher.UIThread.RunJobs();
 
             if (!radio.OnAir || !radio.HasCover)
@@ -139,7 +149,7 @@ public static class HomeCheck
                 return Fail("开台但没在放时主按钮应是播放键");
 
             // 真在放：主按钮换成暂停键。
-            vm.IsPlaying = true;
+            snapshot.Publish("homecheck", row, true, true, art, 3, "自检占位", "自检歌手");
             Dispatcher.UIThread.RunJobs();
             if (!radio.IsPlaying || playIcon.IsVisible || !pauseIcon.IsVisible)
                 return Fail("电台在放时主按钮应换成暂停键");
@@ -148,10 +158,8 @@ public static class HomeCheck
         }
         finally
         {
-            vm.IsRadioMode = originalMode;
-            vm.CurrentTrack = originalTrack;
-            vm.LyricsCover = originalCover;
-            vm.IsPlaying = originalPlaying;
+            snapshot.Publish(original.NowPlayingKey, original.Track, original.IsPlaying, original.IsRadioMode,
+                             original.LyricsCover, original.QueueCount, original.Title, original.Artist);
         }
 
         return 0;

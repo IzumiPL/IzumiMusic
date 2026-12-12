@@ -185,15 +185,26 @@ public static class UiShot
 
         // IZUMI_SHOT_FOCUS=<分组标题>：把那张卡滚到眼前。
         // 设置页一屏放不下，下半截（缓存、账号、关于）不滚就截不到。
+        // 先找整张分组卡（GroupHeaderCard），没有再找组内那一行（GroupHeaderCardItem）——
+        // 「缓存目录」这种只有一行的小分组，光按组名是找不到的（组本身不带标题）。
         if (Environment.GetEnvironmentVariable("IZUMI_SHOT_FOCUS") is { Length: > 0 } focus)
         {
             await Dispatcher.UIThread.InvokeAsync(() =>
             {
-                var card = window.GetVisualDescendants()
-                    .OfType<IzumiUI.Controls.GroupHeaderCard>()
-                    .FirstOrDefault(c => c.Header is string header && header.Contains(focus));
+                var candidates = window.GetVisualDescendants()
+                    .OfType<IzumiUI.Controls.SettingCard>()
+                    .Where(card => card.Header is string header && header.Contains(focus))
+                    .ToList();
 
-                card?.BringIntoView();
+                if (candidates.Count == 0)
+                    return;
+
+                // 组内那一行的范围比整组小，滚过去之后标题正好在视口上方，别用整组把一行推到顶。
+                var target = candidates.Count == 1
+                    ? candidates[0]
+                    : candidates.OrderBy(card => card.Bounds.Height).First();
+
+                target.BringIntoView();
             });
             await Task.Delay(600);
         }

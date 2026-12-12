@@ -182,6 +182,12 @@ public static class SettingsCheck
             return Fail($"配置文件里的音质不是下拉取值：{saved}");
         Console.WriteLine($"落盘配置：\"Quality\": \"{AppSettings.Current.Quality}\"");
 
+        // 闲置释放不进设置页（写死 5 分钟），但它仍然是「配置里没有、扫描照着跑」的一项：
+        // 顺手钉一下，防止有人把它悄悄加回配置而扫描却还按常量算。
+        Console.WriteLine($"闲置释放：固定 {IdleRelease.IdleFor.TotalMinutes} 分钟（不进设置页）");
+        if (IdleRelease.IdleFor != TimeSpan.FromMinutes(IdleRelease.IdleMinutes))
+            return Fail($"闲置释放的固定时长算错了：{IdleRelease.IdleFor}");
+
         Console.WriteLine("设置检查通过（主题 / 音质 / 歌词外观 / 全屏按钮：显示值 = 落盘值 = 生效值）。");
         return 0;
     }

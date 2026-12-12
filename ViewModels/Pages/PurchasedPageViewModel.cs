@@ -127,6 +127,24 @@ public sealed partial class PurchasedPageViewModel : PageViewModel
         }
     }
 
+    // ---------------------------------------------------------------- 闲置释放
+
+    /// <summary>专辑卡片也是数据：曲目表空着不代表这一页没东西可放。</summary>
+    protected override bool HasCachedData => Loaded || _albumsLoaded || Albums.Count > 0;
+
+    /// <summary>
+    /// 闲置释放：专辑卡片（每张一个封面）扔掉，连同「专辑已加载」的标记，
+    /// 下次切回来重新读一遍。已购单曲的曲目行由基类清。
+    /// </summary>
+    protected override void ReleasePageData()
+    {
+        Albums.Clear();
+        _albumsLoaded = false;
+
+        OnPropertyChanged(nameof(HasAlbums));
+        OnPropertyChanged(nameof(AlbumEmptyVisible));
+    }
+
     /// <summary>点专辑卡片：整张读下来直接播，队列就是这张专辑。</summary>
     [RelayCommand]
     private async Task PlayAlbumAsync(AlbumCard? card)

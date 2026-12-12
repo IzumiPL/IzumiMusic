@@ -89,4 +89,26 @@ public sealed class PageCatalog
         foreach (var page in _pages.Values)
             page.Invalidate();
     }
+
+    /// <summary>
+    /// 把「闲置超过 idle 且不是当前页」的页面数据放掉，返回放掉了几页。
+    ///
+    /// 当前页永远跳过：用户正看着它，清空列表等于当着人的面把内容抹掉。
+    /// 放掉之后页面自己作废加载标记，下次切回来照常重新加载。
+    /// </summary>
+    public int TrimIdlePages(TimeSpan idle)
+    {
+        var released = 0;
+
+        foreach (var page in _pages.Values)
+        {
+            if (ReferenceEquals(page, CurrentPage))
+                continue;
+
+            if (page.ReleaseIdleData(idle))
+                released++;
+        }
+
+        return released;
+    }
 }

@@ -197,6 +197,7 @@ public sealed class AppSettings
         // （显示回默认那一格），消费方的比较也得跟着放宽。这里一次性归一。
         Quality = Canonical(Quality, QualityValues, "Lossless");
         Theme = Canonical(Theme, ThemeValues, "System");
+
         return this;
     }
 

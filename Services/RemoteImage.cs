@@ -25,6 +25,11 @@ namespace IzumiMusic.Services;
 /// 淘汰时只把引用从字典里摘掉，**不 Dispose**——界面上的 Image 可能还在显示它，
 /// 主动释放会让正在显示的行变成空白甚至抛异常。摘掉引用之后，
 /// 等界面不再持有它，GC 会连同 Skia 那边的非托管位图一起回收。
+///
+/// 除了「装不下」，还有「用不着」：预算没满时，一张一小时前滚动时瞥过一眼的封面
+/// 也会一直躺在里面。所以每条记录带一个最后使用时间，<see cref="TrimIdle"/> 会把
+/// 闲置太久的摘掉（由 <see cref="IdleRelease"/> 定期调）；再需要时按 URL 重新取——
+/// 磁盘缓存还在，多半连网络都不用走。
 /// </summary>
 public static class RemoteImage
 {
@@ -44,14 +49,22 @@ public static class RemoteImage
     /// <summary>条目数上限，兜住「一堆 8×8 的小图也占不了多少字节」这种情况。</summary>
     private const int MaxEntries = 800;
 
-    /// <summary>一条缓存记录：位图、估算字节数、最后一次命中的序号。</summary>
+    /// <summary>一条缓存记录：位图、估算字节数、最后一次命中的序号与墙钟时间。</summary>
     private sealed class Entry(Bitmap? bitmap, long bytes, long stamp)
     {
         public Bitmap? Bitmap { get; } = bitmap;
 
         public long Bytes { get; } = bytes;
 
+        /// <summary>LRU 的先后次序（单调递增，比时间戳便宜）。</summary>
         public long Stamp { get; set; } = stamp;
+
+        /// <summary>
+        /// 最后一次被取用的时间。顺序淘汰看 <see cref="Stamp"/>，
+        /// 「闲置太久就放掉」看这个——两者的语义不一样：
+        /// 一张图可能排得不算最旧，但确实已经十分钟没人要了。
+        /// </summary>
+        public DateTime LastUsedUtc { get; set; } = DateTime.UtcNow;
     }
 
     private static readonly object Gate = new();
@@ -139,6 +152,7 @@ public static class RemoteImage
             if (Done.TryGetValue(key, out var cached))
             {
                 cached.Stamp = ++_stamp;
+                cached.LastUsedUtc = DateTime.UtcNow;
                 return cached.Bitmap;
             }
         }
@@ -237,6 +251,42 @@ public static class RemoteImage
     /// <summary>位图占的字节数，RGBA 四通道粗算。只用来做预算控制，不必精确。</summary>
     private static long Estimate(Bitmap bitmap) =>
         (long)bitmap.PixelSize.Width * bitmap.PixelSize.Height * 4;
+
+    /// <summary>
+    /// 把闲置超过 <paramref name="idle"/> 的记录摘掉（含下载失败的那些空记录），
+    /// 返回摘掉的条数。只摘引用、不 Dispose：可能还有行 / 页面正显示着这张图，
+    /// 它们的生命周期由页面那边管（页面被闲置释放时连行一起扔掉）。
+    /// </summary>
+    public static int TrimIdle(TimeSpan idle)
+    {
+        if (idle <= TimeSpan.Zero)
+            return 0;
+
+        var now = DateTime.UtcNow;
+        List<string>? victims = null;
+
+        lock (Gate)
+        {
+            foreach (var (key, entry) in Done)
+            {
+                if (now - entry.LastUsedUtc < idle)
+                    continue;
+
+                (victims ??= []).Add(key);
+            }
+
+            if (victims is null)
+                return 0;
+
+            foreach (var key in victims)
+            {
+                if (Done.Remove(key, out var entry))
+                    _trackedBytes -= entry.Bytes;
+            }
+        }
+
+        return victims.Count;
+    }
 
     /// <summary>
     /// 超出预算就丢最久没被用到的那几条。

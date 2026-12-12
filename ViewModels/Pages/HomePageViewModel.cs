@@ -158,6 +158,25 @@ public sealed partial class HomePageViewModel : PageViewModel
     /// <summary>排行榜卡片（热歌 / 新歌 / 飙升 / 流行指数）。</summary>
     public ObservableCollection<ChartCard> Charts { get; } = [];
 
+    // ---------------------------------------------------------------- 闲置释放
+
+    /// <summary>首页的数据都在两段卡片里，曲目表永远是空的，所以判断要按卡片来。</summary>
+    protected override bool HasCachedData => Loaded || ForYou.Count > 0 || Discover.Count > 0;
+
+    /// <summary>
+    /// 闲置释放：两段歌单卡片连同它们的封面一起扔掉（每张卡一张 300px 的图，
+    /// 一屏二十来张），下次切回来重新挑一批。榜单卡片是写死的渐变，留着不占内存。
+    /// </summary>
+    protected override void ReleasePageData()
+    {
+        ForYou.Clear();
+        Discover.Clear();
+
+        OnPropertyChanged(nameof(HasForYou));
+        OnPropertyChanged(nameof(HasDiscover));
+        OnPropertyChanged(nameof(IsEmptyVisible));
+    }
+
     // ---------------------------------------------------------------- 我的歌单模块
 
     public bool HasPlaylists => IsLoggedIn && Playlists.Count > 0;
