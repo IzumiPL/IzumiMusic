@@ -4,8 +4,10 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Avalonia.Layout;
 using IzumiMusic.Services.QQMusic;
 using IzumiMusic.Models;
+using IzumiMusic.Views;
 
 namespace IzumiMusic.Services;
 
@@ -48,9 +50,9 @@ public sealed class AppSettings
     /// </summary>
     public int Volume { get; set; } = 80;
 
-    public string DesktopLyricsPosition { get; set; } = "顶部右侧";
-    
-    public string LyricsHorizontalAlignment { get; set; } = "拉伸";
+    public DesktopLyricsPosition DesktopLyricsPosition { get; set; } = DesktopLyricsPosition.TopRight;
+
+    public HorizontalAlignment LyricsHorizontalAlignment { get; set; } = HorizontalAlignment.Stretch;
 
     public double LyricsFontSize { get; set; } = 16;
 
@@ -189,7 +191,25 @@ public sealed class AppSettings
         LocalMusicFolder = null;
         LocalFolders.RemoveAll(folder => string.IsNullOrWhiteSpace(folder.Path));
         HiddenLocalTracks.RemoveAll(string.IsNullOrWhiteSpace);
+
+        // 音质 / 主题这两项存的是下拉取值。老配置里写的是小写（"lossless" / "dark"），
+        // 而现在的取值表是首字母大写——不统一成一种写法，下拉会「认不出」配置里的值
+        // （显示回默认那一格），消费方的比较也得跟着放宽。这里一次性归一。
+        Quality = Canonical(Quality, QualityValues, "Lossless");
+        Theme = Canonical(Theme, ThemeValues, "System");
         return this;
+    }
+
+    /// <summary>把配置里的取值对上取值表里的那一项（忽略大小写），对不上就用默认值。</summary>
+    private static string Canonical(string? value, string[] table, string fallback)
+    {
+        foreach (var item in table)
+        {
+            if (string.Equals(item, value?.Trim(), StringComparison.OrdinalIgnoreCase))
+                return item;
+        }
+
+        return fallback;
     }
 
     public void Save()
@@ -206,9 +226,23 @@ public sealed class AppSettings
         }
     }
 
-    /// <summary>界面上的音质选项映射到取流时用的档位。</summary>
+    /// <summary>
+    /// 音质在配置里允许的取值（也是设置页下拉的落盘值）。
+    /// 下拉里显示的是「无损 flac」这种中文，落盘只存这几种英文档位。
+    /// </summary>
+    public static readonly string[] QualityValues = ["Lossless", "High", "Standard"];
+
+    /// <summary>主题在配置里允许的取值（"System" / "Light" / "Dark"）。</summary>
+    public static readonly string[] ThemeValues = ["System", "Light", "Dark"];
+
+    /// <summary>
+    /// 界面上的音质选项映射到取流时用的档位。
+    ///
+    /// <see cref="Quality"/> 存的是下拉的取值（"Lossless" / "High" / "Standard"，首字母大写），
+    /// 所以比较必须忽略大小写——写死小写字面量会让「选了 320k」照样按无损去取。
+    /// </summary>
     [JsonIgnore]
-    public QQMusicClient.Quality PreferredQuality => Quality switch
+    public QQMusicClient.Quality PreferredQuality => (Quality ?? string.Empty).Trim().ToLowerInvariant() switch
     {
         "standard" => QQMusicClient.Quality.Standard,
         "high" => QQMusicClient.Quality.High,
