@@ -124,12 +124,64 @@ public static class AccountCli
     }
 
     /// <summary>
+    /// 探「重复加歌」在服务端是什么反应。
+    ///
+    /// 这是「添加到」判重那条逻辑的证据：如果 AddSonglist 对重复项直接报错，
+    /// 客户端只要把错误文案转出来就够；如果它照样返回成功（很可能），
+    /// 那就必须自己先查一遍歌单里有没有这首，否则用户看到「已加进 XX」而列表没变化。
+    ///
+    /// 拿「我喜欢」里的第一首对它自己再 add 一次：它本来就在里面，
+    /// 无论接口成不成功都不改动用户的数据，跑几遍都安全。
+    /// </summary>
+    public static int AddProbe()
+    {
+        QQMusicClient.RestoreAccount();
+        if (!QQMusicClient.IsLoggedIn)
+        {
+            Console.WriteLine("未登录：写接口都需要账号。");
+            return 1;
+        }
+
+        try
+        {
+            var before = QQMusicClient.GetLikedAsync(300).GetAwaiter().GetResult();
+            var sample = before.FirstOrDefault(t => t.Id > 0 && t.Mid.Length > 0)
+                         ?? throw new InvalidOperationException("「我喜欢」里没有带 songId 的歌可取样");
+
+            Console.WriteLine($"样本：{sample.Name} — {sample.ArtistName}（mid={sample.Mid}，本就在「我喜欢」里）");
+            Console.WriteLine($"加之前「我喜欢」：{before.Count} 首");
+
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            try
+            {
+                QQMusicClient.SetLikedAsync(sample, true).GetAwaiter().GetResult();
+                Console.WriteLine($"重复 add：接口返回成功（{sw.ElapsedMilliseconds}ms）"
+                                  + " → 客户端必须自己判重");
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"重复 add：接口抛错（{sw.ElapsedMilliseconds}ms）— {ex.Message}");
+            }
+
+            var after = QQMusicClient.GetLikedAsync(300).GetAwaiter().GetResult();
+            var hit = after.Count(t => t.Mid == sample.Mid);
+            Console.WriteLine($"加之后「我喜欢」：{after.Count} 首，样本出现 {hit} 次"
+                              + (hit == 1 ? "（没有重复条目）" : "（出现了重复条目）"));
+            return 0;
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"取样失败：{ex.Message}");
+            return 1;
+        }
+    }
+
+    /// <summary>
     /// 实测「收藏单曲 / 加歌进歌单 / 从歌单删歌」三个写接口。
     ///
     /// 每次加完立刻删掉，账号里不留痕迹；界面上的右键菜单和心形按钮走的就是这几步。
     /// </summary>
-    public static int FavProbe()
-    {
+    public static int FavProbe()    {
         QQMusicClient.RestoreAccount();
         if (!QQMusicClient.IsLoggedIn)
         {

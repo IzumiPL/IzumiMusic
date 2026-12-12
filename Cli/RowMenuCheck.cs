@@ -48,6 +48,32 @@ public static class RowMenuCheck
         Dump(menu.Items, "  ");
         Console.WriteLine($"  MinWidth={menu.MinWidth} MaxWidth={menu.MaxWidth}");
 
+        // 歌单只许待在「添加到」的二级菜单里。平铺到一级是最早的样子：
+        // 账号里几十张歌单时菜单会被顶到屏幕外面，一级也全是歌单名，看不出在加什么。
+        var addTo = menu.Items.OfType<MenuItem>().FirstOrDefault(item => HeaderText(item) == "添加到");
+        if (addTo is null)
+        {
+            Console.WriteLine("一级菜单里没有「添加到」入口。");
+            menu.Close();
+            return 7;
+        }
+
+        if (addTo.Items.Count == 0)
+        {
+            Console.WriteLine("「添加到」下面一个歌单项都没有（未登录时也应该有一条提示项）。");
+            menu.Close();
+            return 8;
+        }
+
+        Console.WriteLine($"  「添加到」二级菜单 {addTo.Items.Count} 项");
+
+        if (menu.Items.OfType<MenuItem>().Any(item => HeaderText(item).StartsWith("添加到歌单", StringComparison.Ordinal)))
+        {
+            Console.WriteLine("歌单又平铺到一级菜单里了，应该收进「添加到」。");
+            menu.Close();
+            return 9;
+        }
+
         // 真开一次量尺寸。打开的是列表本身而不是某一行，只为量尺寸，不点任何一项。
         menu.Open(list);
         await Task.Delay(400);

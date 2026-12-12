@@ -168,11 +168,13 @@
                       Classes="lyricLine"
                       Classes.current="{Binding IsCurrent}"
                       Height="52"
+                      PropertyChanged="OnLyricLineFontSizeChanged"
                       HorizontalAlignment="{DynamicResource LyricsHorizontalAlignment}"
                       Text="{Binding Text}"
                       TextAlignment="Center"
                       TextTrimming="CharacterEllipsis"
-                      VerticalAlignment="Center" />
+                      VerticalAlignment="Center" >
+                      </TextBlock>
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
               </ItemsControl>

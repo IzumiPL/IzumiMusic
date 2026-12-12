@@ -79,7 +79,7 @@ public static class CloseCheck
         {
             AppSettings.Current.CloseToTray = tray;
 
-            var page = new SettingsPageViewModel(vm);
+            var page = new SettingsPageViewModel();
             var expectIndex = tray ? 1 : 0;
             if (page.CloseOptions.Count < 2 || page.CloseOptions[1] != "最小化到托盘")
                 return Fail($"关闭选项文案/顺序异常：{string.Join(" / ", page.CloseOptions)}");

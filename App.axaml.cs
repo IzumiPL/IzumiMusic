@@ -35,8 +35,12 @@ public partial class App : Application
         // 设置里的主题优先；截图回归时用 IZUMI_THEME=light/dark 覆盖，免得改配置再改回来。
         AppSettings.Load();
 
-        var forced = Environment.GetEnvironmentVariable("IZUMI_THEME")?.ToLowerInvariant();
-        RequestedThemeVariant = (forced ?? AppSettings.Current.Theme) switch
+        // 配置里存的是下拉的取值（"System" / "Light" / "Dark"，首字母大写），
+        // 比较前必须统一小写——只给环境变量做规范化会让 "Dark" 掉进 default 分支，
+        // 表现就是「设置页明明选着深色，界面却是浅色」。
+        var themeText = (Environment.GetEnvironmentVariable("IZUMI_THEME") ?? AppSettings.Current.Theme ?? "")
+            .Trim().ToLowerInvariant();
+        RequestedThemeVariant = themeText switch
         {
             "light" => ThemeVariant.Light,
             "dark" => ThemeVariant.Dark,
@@ -86,6 +90,8 @@ public partial class App : Application
                 AttachGradientCheck(window, vm, desktop);
             else if (Program.CloseCheckMode)
                 AttachCloseCheck(window, vm, desktop);
+            else if (Program.SettingsCheckMode)
+                AttachSettingsCheck(window, vm);
             else if (Program.ExitCheckMode)
                 AttachExitCheck(window, vm, desktop);
             else if (Program.HomeCheckMode)
@@ -116,6 +122,10 @@ public partial class App : Application
                 AttachVolumeCheck(window, vm, desktop);
             else if (Program.LocalCheckMode)
                 AttachLocalCheck(window, vm, desktop);
+            else if (Program.PlaybackCheckMode)
+                AttachPlaybackCheck(window, vm, desktop);
+            else if (Program.LikeCheckMode)
+                AttachLikeCheck(window, vm, desktop);
             else if (Program.StressMode)
                 AttachStress(window, vm, desktop);
             else if (Program.RowMenuMode)
@@ -274,6 +284,57 @@ public partial class App : Application
             catch (Exception ex)
             {
                 Console.WriteLine($"本地目录检查异常：{ex}");
+                desktop.Shutdown(4);
+            }
+        };
+    }
+
+    /// <summary>--playbackcheck 模式：验证「退出存现场、下次接着听」的整条链。</summary>
+    private static void AttachPlaybackCheck(MainWindow window, MainViewModel vm,
+        IClassicDesktopStyleApplicationLifetime desktop)
+    {
+        _ = Task.Run(async () =>
+        {
+            await Task.Delay(TimeSpan.FromSeconds(120));
+            Console.WriteLine("播放现场检查超时，强制退出。");
+            Environment.Exit(3);
+        });
+
+        window.Opened += async (_, _) =>
+        {
+            try
+            {
+                await Task.Delay(600);
+                var code = await Cli.PlaybackCheck.RunAsync(window, vm);
+                vm.Dispose();
+                Console.Out.Flush();
+                Environment.Exit(code);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"播放现场检查异常：{ex}");
+                Environment.Exit(4);
+            }
+        };
+    }
+
+    /// <summary>--likecheck 模式：播放条的心跟不跟共享索引、「添加到」判重索引好不好使。</summary>
+    private static void AttachLikeCheck(MainWindow window, MainViewModel vm,
+        IClassicDesktopStyleApplicationLifetime desktop)
+    {
+        window.Opened += (_, _) =>
+        {
+            try
+            {
+                // 只动 ViewModel 和共享状态，不等窗口画完；给一点时间让启动那几步（恢复现场）先跑完。
+                var code = Cli.LikeCheck.Run(vm);
+                vm.Dispose();
+                Console.Out.Flush();
+                Environment.Exit(code);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"喜欢 / 判重检查异常：{ex}");
                 desktop.Shutdown(4);
             }
         };
@@ -636,6 +697,34 @@ public partial class App : Application
             {
                 Console.WriteLine($"关闭行为检查异常：{ex}");
                 desktop.Shutdown(4);
+            }
+        };
+    }
+
+    /// <summary>--settingscheck 模式：验证设置页显示值 / 落盘值 / 生效值是同一条线。</summary>
+    private static void AttachSettingsCheck(MainWindow window, MainViewModel vm)
+    {
+        _ = Task.Run(async () =>
+        {
+            await Task.Delay(TimeSpan.FromSeconds(30));
+            Console.WriteLine("设置检查超时，强制退出。");
+            Environment.Exit(3);
+        });
+
+        window.Opened += async (_, _) =>
+        {
+            try
+            {
+                await Task.Delay(600);
+                var code = await Cli.SettingsCheck.RunAsync(vm);
+                vm.Dispose();
+                Console.Out.Flush();
+                Environment.Exit(code);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"设置检查异常：{ex}");
+                Environment.Exit(4);
             }
         };
     }

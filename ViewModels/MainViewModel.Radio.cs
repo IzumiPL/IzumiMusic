@@ -55,6 +55,8 @@ public partial class MainViewModel
 
     public string RadioTip => IsRadioMode ? "无限电台" : "";
 
+    partial void OnIsRadioModeChanged(bool value) => PublishPlayback();
+
     /// <summary>从电台页「开始收听」：取第一批 10 首直接开播。</summary>
     public async Task StartRadioAsync()
     {

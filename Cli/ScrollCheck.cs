@@ -52,7 +52,7 @@ public static class ScrollCheck
         var scroller = VisibleTrackList(window)?.GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault();
         var realized = VisibleTrackList(window)?.GetVisualDescendants().OfType<Button>()
                                      .Count(b => b.Classes.Contains("track")) ?? 0;
-        var expect = Math.Max(0, index * MainViewModel.TrackRowStride - 80);
+        var expect = Math.Max(0, index * TrackList.RowStride - 80);
 
         var ic = VisibleTrackList(window)?.GetVisualDescendants().OfType<ItemsControl>()
                          .FirstOrDefault();

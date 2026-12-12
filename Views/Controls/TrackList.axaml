@@ -74,6 +74,7 @@
         Padding="10,4,14,4"
         VerticalScrollBarVisibility="Auto">
         <ItemsControl
+          x:Name="TrackItems"
           Classes="trackList"
           ItemsSource="{Binding Tracks}"
           Padding="0,0,8,0">

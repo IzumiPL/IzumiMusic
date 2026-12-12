@@ -13,6 +13,8 @@ using IzumiMusic.Models;
 using IzumiMusic.Services;
 using IzumiMusic.Services.Audio;
 using IzumiMusic.Services.QQMusic;
+using IzumiMusic.Messaging;
+using IzumiMusic.Services.Runtime;
 using IzumiUI.Icons;
 using SharpHook.Data;
 
@@ -48,6 +50,14 @@ public partial class MainViewModel
     private int _queueIndex = -1;
 
     private double _durationMs;
+
+    /// <summary>
+    /// 上次退出时停在这一首、这个位置。开播那一刻用一次就清空——
+    /// 只对「接着上次听」的那一首有效，用户自己点了别的歌就不该再跳。
+    /// </summary>
+    private string _resumeKey = "";
+
+    private double _resumeMs;
 
     [ObservableProperty]
     public partial TrackRow? Selected { get; set; }
@@ -240,6 +250,13 @@ public partial class MainViewModel
     [RelayCommand]
     private void ToggleQueue() => IsQueueOpen = !IsQueueOpen;
 
+    /// <summary>抽屉一打开就滚到正在播的那一首——窗口那边做滚动，这里只发请求。</summary>
+    partial void OnIsQueueOpenChanged(bool value)
+    {
+        if (value)
+            AppMessage.Send(new Messaging.ScrollQueueToCurrentMessage());
+    }
+
     private void SyncQueueView()
     {
         QueueItems.Clear();
@@ -267,7 +284,11 @@ public partial class MainViewModel
     }
 
     /// <summary>切歌之后队列里的高亮跟着走（电台队列行不在页面列表里，MarkNowPlaying 管不到）。</summary>
-    partial void OnCurrentTrackChanged(TrackRow? value) => MarkQueueCurrent();
+    partial void OnCurrentTrackChanged(TrackRow? value)
+    {
+        MarkQueueCurrent();
+        PublishPlayback();
+    }
 
     /// <summary>
     /// 暂停 / 继续时把跳动的小条一起冻住 / 放开。
@@ -280,6 +301,107 @@ public partial class MainViewModel
         MarkNowPlaying();
         MarkQueueCurrent();
     }
+
+    /// <summary>
+    /// 把播放状态发布到共享快照。
+    ///
+    /// 页面、电台卡片、系统媒体卡都读这一份，谁也不需要认识外壳。
+    /// 只有外壳能写——它握着音频会话，别的角色没有「真相」。
+    /// </summary>
+    private void PublishPlayback()
+        => PlaybackSnapshot.Current.Publish(
+            NowPlayingMid,
+            CurrentTrack,
+            IsPlaying,
+            IsRadioMode,
+            LyricsCover,
+            QueueItems.Count,
+            NowPlayingTitle,
+            NowPlayingArtist);
+
+    // ---------------------------------------------------------------- 上次听到哪儿
+
+    /// <summary>
+    /// 把上次退出时的现场摆回来：队列、正在播的那首、停在的位置。
+    ///
+    /// 只摆「样子」，不起音频会话——启动就联网取流、自动出声都太越界。
+    /// 用户点播放键时走 <c>PlayCoreAsync(rebuildQueue: false)</c>，
+    /// 那里会把 <see cref="_resumeMs"/> 跳过去，从上次的位置接着放。
+    /// </summary>
+    internal void RestorePlaybackMemory()
+    {
+        // 自检里不接上次的现场：它们要的是确定性的空 Queue / 固定页面，
+        // 上一次真人退出留下的队列会把断言搅乱。
+        if (Program.AnySelfCheck && !Program.PlaybackCheckMode)
+            return;
+
+        var memory = PlaybackMemory.Load();
+        if (memory is null || memory.Queue.Count == 0)
+            return;
+
+        // 上一次停在队列里第几首。丢了几首（文件没了）之后这个下标会漂，
+        // 所以边还原边记「目标那一首落到新队列的哪个位置」。
+        var target = Math.Clamp(memory.Index, 0, memory.Queue.Count - 1);
+        var restoredIndex = -1;
+
+        _queue.Clear();
+        for (var i = 0; i < memory.Queue.Count; i++)
+        {
+            // 本地文件从盘上没了（移动硬盘没插 / 被删）：这一首跳过，其余的照恢复。
+            if (memory.Queue[i].ToTrack() is not { } track)
+                continue;
+
+            if (i == target)
+                restoredIndex = _queue.Count;
+
+            _queue.Add(new TrackRow(_queue.Count + 1, track));
+        }
+
+        if (_queue.Count == 0)
+            return;
+
+        _queueIndex = Math.Clamp(restoredIndex < 0 ? 0 : restoredIndex, 0, _queue.Count - 1);
+        var row = _queue[_queueIndex];
+
+        _durationMs = Math.Max(row.Track.DurationMs, 1);
+        NowPlayingMid = row.Track.Key;
+        NowPlayingTitle = row.Title;
+        NowPlayingArtist = row.Artist;
+        _resumeKey = row.Track.Key;
+        _resumeMs = Math.Max(0, memory.PositionMs);
+        PositionText = Format(_resumeMs);
+        Progress = _durationMs > 0 ? Math.Clamp(_resumeMs / _durationMs, 0, 1) : 0;
+
+        // 赋值放在最后：它触发 PublishPlayback，那时标题 / 时长都已经是这一首的了。
+        CurrentTrack = row;
+
+        SyncQueueView();
+        MarkNowPlaying();
+        PublishPlayback();
+        SetStatus($"上次听到 {Format(_resumeMs)}，按播放接着听");
+
+        var generation = _playGeneration;
+        _ = LoadNowPlayingCoverAsync(row, generation);
+    }
+
+    /// <summary>退出前把现场记下来。自检不算——它会开播几首歌验证，不该写进用户的现场。</summary>
+    internal void SavePlaybackMemory()
+    {
+        if (SuppressPlaybackMemorySave)
+            return;
+
+        if (Program.AnySelfCheck && !Program.PlaybackCheckMode)
+            return;
+
+        var position = _session?.PositionMs ?? _resumeMs;
+        PlaybackMemory.Capture(_queue, _queueIndex, position).Save();
+    }
+
+    /// <summary>
+    /// 自检用完现场之后置上：它在收尾时会把 playback.json 还原成跑之前的样子，
+    /// 紧接着的 <see cref="Dispose"/> 不能再把它写一遍，否则还原等于白做。
+    /// </summary>
+    internal bool SuppressPlaybackMemorySave { get; set; }
 
     /// <summary>点抽屉里的某一首：就地跳过去，不重建队列。</summary>
     [RelayCommand]
@@ -569,6 +691,41 @@ public partial class MainViewModel
             MarkNowPlaying();
 
             DurationText = Format(_durationMs);
+
+            // 上次退出时停在这一首这个位置：开播的第一下直接跳过去。
+            // 只认一次——之后用户自己点了别的歌，就不该再往老位置跳。
+            if (_resumeKey.Length > 0 && _resumeKey == row.Track.Key)
+            {
+                var resume = _resumeMs;
+                _resumeKey = "";
+                _resumeMs = 0;
+
+                if (resume > 0)
+                {
+                    // 跳不过去就从头放：接不上上次的位置，也比整首歌报「播放失败」强。
+                    try
+                    {
+                        if (await session.SeekAsync(resume))
+                        {
+                            if (generation != _playGeneration)
+                                return;
+
+                            var pos = session.PositionMs;
+                            PositionText = Format(pos);
+                            Progress = Math.Clamp(pos / _durationMs, 0, 1);
+                        }
+                        else
+                        {
+                            SetStatus("上次的位置跳不过去，从头开始");
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        SetStatus($"上次的位置跳不过去（{ex.Message}），从头开始");
+                    }
+                }
+            }
+
             IsPlaying = true;
             _failureStreak = 0;
             SetStatus(quality switch
@@ -720,6 +877,14 @@ public partial class MainViewModel
     {
         if (_session is null)
         {
+            // 恢复出来的那一首：按播放要从它接着放。
+            // 不能走 rebuildQueue —— 那会用当前页面的列表把恢复的队列冲掉。
+            if (CurrentTrack is { } restored)
+            {
+                _ = PlayCoreAsync(restored, rebuildQueue: false);
+                return;
+            }
+
             // 没有会话时，播当前选中项（或列表第一首）。
             var target = Selected ?? CurrentPage.Tracks.FirstOrDefault();
             if (target is not null)

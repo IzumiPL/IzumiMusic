@@ -4,8 +4,10 @@ using System.Linq;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using IzumiMusic.Messaging;
 using IzumiMusic.Models;
 using IzumiMusic.Services.QQMusic;
+using IzumiMusic.Services.Runtime;
 
 namespace IzumiMusic.ViewModels.Pages;
 
@@ -24,7 +26,7 @@ public sealed partial class PurchasedPageViewModel : PageViewModel
 {
     private bool _albumsLoaded;
 
-    public PurchasedPageViewModel(MainViewModel shell) : base(shell)
+    public PurchasedPageViewModel()
     {
     }
 
@@ -78,7 +80,7 @@ public sealed partial class PurchasedPageViewModel : PageViewModel
 
         EmptyText = "这个账号还没有买过数字单曲";
 
-        if (!Shell.IsLoggedIn)
+        if (!IsLoggedIn)
         {
             Albums.Clear();
             OnPropertyChanged(nameof(HasAlbums));
@@ -97,7 +99,7 @@ public sealed partial class PurchasedPageViewModel : PageViewModel
         if (_albumsLoaded && !force)
             return;
 
-        if (!Shell.IsLoggedIn)
+        if (!IsLoggedIn)
             return;
 
         IsBusy = true;
@@ -131,25 +133,25 @@ public sealed partial class PurchasedPageViewModel : PageViewModel
         if (card is null)
             return;
 
-        Shell.SetStatus($"正在读取专辑「{card.Name}」…");
+        AppMessage.SetStatus($"正在读取专辑「{card.Name}」…");
         try
         {
             var tracks = await QQMusicClient.GetAlbumSongsAsync(card.Info.AlbumMid);
             if (tracks.Count == 0)
             {
-                Shell.SayWarn("这张专辑读不到曲目，可能已经下架");
+                AppMessage.SayWarn("这张专辑读不到曲目，可能已经下架");
                 return;
             }
 
-            var rows = tracks.Select((t, i) => new TrackRow(i + 1, t) { IsLiked = Shell.IsLiked(t.Mid) })
+            var rows = tracks.Select((t, i) => new TrackRow(i + 1, t) { IsLiked = LikedCatalog.Current.IsLiked(t.Mid) })
                 .ToList();
 
-            await Shell.PlayListAsync(rows);
-            Shell.SetStatus($"正在播放专辑「{card.Name}」（{rows.Count} 首）");
+            AppMessage.PlayList(rows);
+            AppMessage.SetStatus($"正在播放专辑「{card.Name}」（{rows.Count} 首）");
         }
         catch (Exception ex)
         {
-            Shell.SayError($"读取专辑失败：{ex.Message}");
+            AppMessage.SayError($"读取专辑失败：{ex.Message}");
         }
     }
 }

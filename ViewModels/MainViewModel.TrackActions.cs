@@ -3,9 +3,10 @@ using System.Linq;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.Input;
 using IzumiMusic.Models;
+using IzumiMusic.Messaging;
 using IzumiMusic.Services;
 using IzumiMusic.Services.QQMusic;
-using IzumiMusic.ViewModels.Pages;
+using IzumiMusic.Services.Runtime;
 
 namespace IzumiMusic.ViewModels;
 
@@ -60,11 +61,10 @@ public partial class MainViewModel
             if (!target && IsFavoritePage)
                 DropRow(row);
 
-            PlaylistsPage.AdjustFavoriteCount(target ? 1 : -1);
-            OnPropertyChanged(nameof(LikedToolTip));
-            OnPropertyChanged(nameof(LikedData));
-            // OnPropertyChanged(nameof(HasCurrentLyric));
-            // OnPropertyChanged(nameof(IsCurrentLiked));
+            PlaylistCatalog.Current.AdjustFavoriteCount(target ? 1 : -1);
+
+            // 心形的通知不在这里发：收藏索引一变，下面的 OnLikedCatalogChanged 会统一通知，
+            // 不管这次是从心形按钮、右键菜单还是播放条 More 改的。
         }
         catch (Exception ex)
         {
@@ -73,8 +73,28 @@ public partial class MainViewModel
         }
     }
 
-    private bool IsFavoritePage =>
-        CurrentPage is PlaylistsPageViewModel { SelectedPlaylist.IsFavorite: true };
+    private static bool IsFavoritePage =>
+        PageCatalog.Current.CurrentKind == MusicPage.Playlists
+        && PlaylistCatalog.Current.Selected is { IsFavorite: true };
+
+    /// <summary>
+    /// 收藏索引变了：正在播的那首跟着重画。
+    ///
+    /// 播放条 / 歌词页那颗心绑的是 <see cref="IsCurrentLiked"/>，而它的值来自共享索引——
+    /// 索引可能被三个入口改掉（心形按钮、曲目行右键、播放条 More 的「添加到 · 我喜欢」）。
+    /// 以前只有「点心形」那条路径自己发一遍通知，于是从菜单里加进去之后，
+    /// 索引变了、心却没变红。同一个状态有两套刷新逻辑，迟早会分叉，收在这里一份。
+    /// </summary>
+    private void OnLikedCatalogChanged(object? sender, LikedChangedEventArgs e)
+    {
+        // 空 mid 表示整份索引换了（登录 / 退出 / 全量刷新），所有行都要重算，不只是某一首。
+        if (e.Mid.Length > 0 && !string.Equals(e.Mid, CurrentTrack?.Track.Mid, StringComparison.Ordinal))
+            return;
+
+        OnPropertyChanged(nameof(IsCurrentLiked));
+        OnPropertyChanged(nameof(LikedToolTip));
+        OnPropertyChanged(nameof(LikedData));
+    }
 
     // ---------------------------------------------------------------- 歌单
 
@@ -100,10 +120,19 @@ public partial class MainViewModel
             return;
         }
 
+        // 已经在里面就别再调写接口。AddSonglist 对重复项是幂等的（照样返回成功、首数不变），
+        // 不拦的话用户看到「已加进 XX」，切过去一看还是原来那几首。
+        if (await IsAlreadyInPlaylistAsync(playlist, row.Track))
+        {
+            SayWarn($"「{row.Title}」已经在「{playlist.Name}」里了");
+            return;
+        }
+
         try
         {
             await QQMusicClient.SetSongInPlaylistAsync(dirId, row.Track, add: true);
             playlist.AddSongCount(1);
+            PlaylistCatalog.Current.NoteSong(playlist.Brief.DissId, row.Track.Mid, present: true);
             if (playlist.IsFavorite)
                 SetLikedLocal(row.Track, true);
 
@@ -115,10 +144,48 @@ public partial class MainViewModel
         }
     }
 
+    /// <summary>
+    /// 这首歌是不是已经在这张歌单里。
+    ///
+    /// 「我喜欢」有全量索引（<see cref="LikedCatalog"/>）；别的歌单用会话内缓存
+    /// （打开过歌单页就登记过）。缓存里没有就先拉一次——一次最多 300 首，
+    /// 超过 300 首的大歌单只能拿已知的那部分判，没命中就照常添加，宁漏判不误拦。
+    /// 拉不到（没网 / 接口回空）也照常添加：判重是为了少一次无效写入，不是拦截用户。
+    /// </summary>
+    private async Task<bool> IsAlreadyInPlaylistAsync(PlaylistRow playlist, Track track)
+    {
+        if (track.Mid.Length == 0)
+            return false;
+
+        if (playlist.IsFavorite)
+            return LikedCatalog.Current.IsLiked(track.Mid);
+
+        var dissId = playlist.Brief.DissId;
+        if (dissId <= 0)
+            return false;
+
+        if (PlaylistCatalog.Current.TryGetMids(dissId, out var known))
+            return known.Contains(track.Mid);
+
+        try
+        {
+            var songs = await QQMusicClient.GetPlaylistSongsAsync(dissId, 300);
+            if (songs.Count == 0)
+                return false;
+
+            PlaylistCatalog.Current.SetMids(dissId, songs.Select(song => song.Mid));
+            return PlaylistCatalog.Current.TryGetMids(dissId, out known) && known.Contains(track.Mid);
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+    }
+
     /// <summary>从当前打开的这个歌单里移除一行。移完顺手把列表里的序号重排。</summary>
     public async Task RemoveFromCurrentPlaylistAsync(TrackRow row)
     {
-        if (PlaylistsPage.SelectedPlaylist is not { } playlist)
+        if (PlaylistCatalog.Current.Selected is not { } playlist)
         {
             SayWarn("当前没有打开的歌单");
             return;
@@ -135,6 +202,7 @@ public partial class MainViewModel
         {
             await QQMusicClient.SetSongInPlaylistAsync(dirId, row.Track, add: false);
             playlist.AddSongCount(-1);
+            PlaylistCatalog.Current.NoteSong(playlist.Brief.DissId, row.Track.Mid, present: false);
             if (playlist.IsFavorite)
                 SetLikedLocal(row.Track, false);
 
@@ -177,14 +245,8 @@ public partial class MainViewModel
     /// </summary>
     private void DropRow(TrackRow row)
     {
-        var tracks = CurrentPage.Tracks;
-        var index = tracks.IndexOf(row);
-        if (index < 0)
-            return;
-
-        tracks.RemoveAt(index);
-        for (var i = index; i < tracks.Count; i++)
-            tracks[i].Index = i + 1;
+        // 行在哪个页面由页面自己认领，外壳不直接改别人的集合。
+        AppMessage.Send(new DropTrackRowMessage(row));
 
         _queue.Remove(row);
         SyncQueueView();
@@ -209,6 +271,6 @@ public partial class MainViewModel
         }
 
         Query = keyword;
-        await SearchAsync("");
+        await SearchAsync(keyword);
     }
 }

@@ -451,7 +451,7 @@
           Padding="0,0,10,0"
           VerticalScrollBarVisibility="Auto"
           x:Name="QueueScroller">
-          <ItemsControl ItemsSource="{Binding QueueItems}">
+          <ItemsControl ItemsSource="{Binding QueueItems}" x:Name="QueueList">
             <ItemsControl.ItemsPanel>
               <ItemsPanelTemplate>
                 <VirtualizingStackPanel Orientation="Vertical" />

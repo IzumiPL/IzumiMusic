@@ -3,6 +3,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using IzumiMusic.Models;
 using IzumiMusic.Services.QQMusic;
+using IzumiMusic.Services.Runtime;
 
 namespace IzumiMusic.ViewModels.Pages;
 
@@ -16,8 +17,14 @@ namespace IzumiMusic.ViewModels.Pages;
 /// 所以先取第一页，列表滚到底再取下一页，追加到尾部——
 /// 用户感觉是「一边滚一边出来」，而不是等一个固定的条数。
 /// </summary>
-public sealed class SearchPageViewModel(MainViewModel shell) : PageViewModel(shell)
+public sealed class SearchPageViewModel : PageViewModel
 {
+    public SearchPageViewModel()
+    {
+        // 输入框的内容在共享状态里，这里只跟它走，不再回头去读外壳的 Query。
+        SearchState.Current.Changed += (_, _) => OnPropertyChanged(nameof(Subtitle));
+    }
+
     /// <summary>接口单页上限就是 20，要多了也不会给。</summary>
     private const int PageSize = 20;
 
@@ -41,7 +48,7 @@ public sealed class SearchPageViewModel(MainViewModel shell) : PageViewModel(she
     {
         get
         {
-            var query = Shell.Query;
+            var query = SearchState.Current.Query;
             return string.IsNullOrWhiteSpace(query) ? "输入关键词" : $"关键词「{query}」";
         }
     }
@@ -51,7 +58,7 @@ public sealed class SearchPageViewModel(MainViewModel shell) : PageViewModel(she
         if (Loaded && !force)
             return;
 
-        await SearchAsync(Shell.Query);
+        await SearchAsync(SearchState.Current.Query);
     }
 
     /// <summary>换一个关键词重新搜。快速改词时会把上一次请求取消掉。</summary>

@@ -237,7 +237,7 @@
                 Width="42" />
             </StackPanel>
           </ui:GroupHeaderCardItem>
-          <ui:GroupHeaderCardItem Description="设置桌面歌词相对屏幕的对齐方式(暂只支持固定位置...)" Header="桌面歌词对齐方式">
+          <ui:GroupHeaderCardItem Description="设置桌面歌词相对屏幕的对齐方式(暂只支持固定位置...)" Header="桌面歌词对齐方式" IconSource="{x:Static ui:IzumiIcon.Alignment}">
             <ComboBox
               ItemsSource="{Binding DesktopLyricsPositions}"
               MinWidth="190"
@@ -491,7 +491,7 @@
             Margin="2,0,0,0"
             Text="账号" />
           <ui:SettingCard
-            Description="{Binding Shell.AccountSubtitle}"
+            Description="{Binding AccountSubtitle}"
             Header="当前账号"
             IconSource="{x:Static ui:IzumiIcon.ContactCard}">
             <!--
@@ -508,13 +508,13 @@
                 Classes="primary"
                 Click="OnShowConfirmLogoutDialog"
                 Content="退出登录"
-                IsVisible="{Binding Shell.IsLoggedIn}"
+                IsVisible="{Binding IsLoggedIn}"
                 VerticalAlignment="Center" />
               <Button
                 Classes="primary"
-                Command="{Binding Shell.OpenLoginCommand}"
+                Command="{Binding OpenLoginCommand}"
                 Content="扫码登录"
-                IsVisible="{Binding !Shell.IsLoggedIn}"
+                IsVisible="{Binding !IsLoggedIn}"
                 VerticalAlignment="Center" />
             </StackPanel>
           </ui:SettingCard>
@@ -526,7 +526,7 @@
           Text="关于" />
         <ui:ExpanderSettingCard
           Description="Copyright (c) 2026 IzumiPL"
-          Header="IzumiUI"
+          Header="IzumiMusic"
           IconSource="{x:Static ui:IzumiIcon.Info}">
           <ui:ExpanderSettingCard.Footer>
             <TextBlock

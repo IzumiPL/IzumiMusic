@@ -99,7 +99,7 @@
 
               <ui:PushButton
                 Classes="primary round"
-                Command="{Binding Shell.PlayAllCommand}"
+                Command="{Binding PlayAllCommand}"
                 Content="播放全部"
                 Height="36"
                 IconHeight="12"
@@ -110,7 +110,7 @@
 
               <Button
                 Classes="pill"
-                Command="{Binding Shell.ShufflePlayCommand}"
+                Command="{Binding ShufflePlayCommand}"
                 CornerRadius="99"
                 Height="36"
                 Padding="18,8"

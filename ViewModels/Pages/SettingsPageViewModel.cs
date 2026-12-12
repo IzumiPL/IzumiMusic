@@ -9,8 +9,10 @@ using Avalonia.Media;
 using Avalonia.Styling;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using IzumiMusic.Messaging;
 using IzumiMusic.Models;
 using IzumiMusic.Services;
+using IzumiMusic.Services.Runtime;
 using IzumiMusic.Services.QQMusic;
 using IzumiMusic.Views;
 using IzumiUI.Styling;
@@ -27,9 +29,11 @@ namespace IzumiMusic.ViewModels.Pages;
 /// </summary>
 public sealed partial class SettingsPageViewModel : PageViewModel
 {
-    private static readonly string[] QualityValues = ["Lossless", "High", "Standard"];
+    // 落盘取值表放在 AppSettings 那边：配置的规范写法只该有一个人知道，
+    // 设置页和消费方都从这里取，免得一边写 "Dark"、另一边比 "dark"。
+    private static readonly string[] QualityValues = AppSettings.QualityValues;
 
-    private static readonly string[] ThemeValues = ["System", "Light", "Dark"];
+    private static readonly string[] ThemeValues = AppSettings.ThemeValues;
 
     /// <summary>
     /// 构造期间为 true：这时只是把当前值摆到界面上，不能触发「改了就存盘」的那套逻辑。
@@ -38,7 +42,7 @@ public sealed partial class SettingsPageViewModel : PageViewModel
     /// </summary>
     private bool _initializing = true;
 
-    public SettingsPageViewModel(MainViewModel shell) : base(shell)
+    public SettingsPageViewModel()
     {
         InitializeDefaultConfig();
 
@@ -65,7 +69,26 @@ public sealed partial class SettingsPageViewModel : PageViewModel
         _initializing = false;
 
         // 目录可能在侧栏或本页随时增删，行跟着走；每行的「恢复 N 首」从这里算。
-        Shell.LocalFolders.CollectionChanged += (_, _) => SyncLocalFolderRows();
+        // 直接改集合（不经过 Add / Remove）时也要让状态行回落，所以清空这条路一并处理。
+        LocalCatalog.Current.Items.CollectionChanged += (_, _) =>
+        {
+            SyncLocalFolderRows();
+
+            if (!LocalCatalog.Current.HasFolders)
+                _localFileStatus = "";
+
+            NotifyLocalChanged();
+        };
+
+        // 文件数只在清单真的变了时才重数。设置页是在 LocalCatalog.Load() 之前构造的
+        // （页面先注册、再读配置），所以这一句才是启动后那第一次统计的落脚点——
+        // 少了它，状态行会永远停在「正在统计目录里的文件…」。
+        LocalCatalog.Current.FoldersChanged += (_, _) =>
+        {
+            SyncLocalFolderRows();
+            _ = RefreshLocalFileStatusAsync();
+        };
+
         SyncLocalFolderRows();
 
         // 目录里的文件数要枚举磁盘，等设置页构造完再算，不拖慢打开速度。
@@ -73,22 +96,53 @@ public sealed partial class SettingsPageViewModel : PageViewModel
 
         IzumiTheme.Instance.ThemeChanged += OnThemeChanged;
         IzumiTheme.Instance.PrimaryColorChanged += OnPrimaryColorChanged;
+
+        // 视图那边只有 TopLevel 能开文件选择器和确认框，选完之后把结果发回来。
+        AppMessage.Handle<AddLocalFolderRequestMessage>(this, message => { _ = AddLocalFolderFromViewAsync(message.Path, message.Name); });
+        AppMessage.Handle<RemoveLocalFolderRequestMessage>(this, message => RemoveLocalFolder(message.Folder));
+        AppMessage.Handle<RestoreHiddenLocalRequestMessage>(this, message => { _ = RestoreHiddenLocalAsync(message.Folder); });
+        AppMessage.Handle<RescanLocalFoldersRequestMessage>(this, m => { _ = RescanLocalAsync(); });
+        AppMessage.Handle<CacheLimitChangeMessage>(this, message => SetCacheLimit(message.Index));
+        AppMessage.Handle<CacheDirectoryChangeMessage>(this, m => { _ = ChangeCacheDirectoryAsync(m.Path); });
+        AppMessage.Handle<ClearCacheRequestMessage>(this, m => { _ = ClearCacheAsync(); });
     }
 
     private void InitializeDefaultConfig()
     {
+        // Audio
         QualityIndex = Pick(QualityValues, AppSettings.Current.Quality);
+
+        // Theme
         CurrentThemeIndex = Pick(ThemeValues, AppSettings.Current.Theme);
 
+        // Desktop Lyrices
         CurrentLyricsLineIndex = AppSettings.Current.DesktopLyricsLines > 1 ? 1 : 0;
         DesktopLyricsFontSize = AppSettings.Current.DesktopLyricsFontSize;
 
+        // Window
         CloseChoiceIndex = AppSettings.Current.CloseToTray ? 1 : 0;
 
+        // TitleBar
         IsFullScreenButtonVisible = AppSettings.Current.FullScreenButtonIsVisible;
-        CurrentLyricsHorizontalAlignment = AppSettings.Current.LyricsHorizontalAlignment;
+
+        // Lyrics View
         CurrentLyricsFontSize = AppSettings.Current.LyricsFontSize;
-        CurrentDesktopLyricsPosition = AppSettings.Current.DesktopLyricsPosition;
+        CurrentLyricsHorizontalAlignment = AppSettings.Current.LyricsHorizontalAlignment switch
+        {
+            HorizontalAlignment.Left => "左侧",
+            HorizontalAlignment.Right => "右侧",
+            HorizontalAlignment.Center => "居中",
+            _ => "拉伸"
+        };
+        CurrentDesktopLyricsPosition = AppSettings.Current.DesktopLyricsPosition switch
+        {
+            DesktopLyricsPosition.Top => "顶部",
+            DesktopLyricsPosition.TopLeft => "顶部左侧",
+            DesktopLyricsPosition.Bottom => "底部",
+            DesktopLyricsPosition.BottomLeft => "底部左侧",
+            DesktopLyricsPosition.BottomRight => "底部右侧",
+            _ => "顶部右侧"
+        };
 
         // 配置里存的是「开 / 关 + MB 数」，下拉里是几档预设：关掉就摆第一格，
         // 开着就取最接近的一档。
@@ -161,6 +215,10 @@ public sealed partial class SettingsPageViewModel : PageViewModel
     {
         // 本地歌曲随时可能在别的页面被移除 / 恢复，每次进设置页把每行的小字刷一遍。
         SyncLocalFolderRows();
+
+        // 起点上没数出结果（比如构造时目录还没读进来）就补一次，别让状态行一直卡在「正在统计」。
+        if (_localFileStatus.Length == 0 && LocalCatalog.Current.HasFolders)
+            _ = RefreshLocalFileStatusAsync();
 
         // 缓存占用要扫磁盘，同样放后台：设置页先出来，数字后到。
         _ = RefreshCacheUsageAsync();
@@ -292,7 +350,7 @@ public sealed partial class SettingsPageViewModel : PageViewModel
         };
         
         Application.Current?.Resources["LyricsHorizontalAlignment"] = align;
-        AppSettings.Current.LyricsHorizontalAlignment = value;
+        AppSettings.Current.LyricsHorizontalAlignment = align;
         AppSettings.Current.Save();
     }
 
@@ -320,7 +378,9 @@ public sealed partial class SettingsPageViewModel : PageViewModel
         if (_initializing || value < 0 || value >= 2)
             return;
         
-        Shell.IsDesktopLyricsTwoLine = value == 1;
+        AppSettings.Current.DesktopLyricsLines = value == 1 ? 2 : 1;
+        AppSettings.Current.Save();
+        AppMessage.Send(new DesktopLyricsStyleChangedMessage());
     }
 
     [ObservableProperty]
@@ -329,7 +389,9 @@ public sealed partial class SettingsPageViewModel : PageViewModel
 
     partial void OnDesktopLyricsFontSizeChanged(double value)
     {
-        Shell.DesktopLyricsFontSize = value;
+        AppSettings.Current.DesktopLyricsFontSize = Math.Clamp(value, 16, 64);
+        AppSettings.Current.Save();
+        AppMessage.Send(new DesktopLyricsStyleChangedMessage());
     }
 
     public string DesktopLyricsFontSizeText => $"{DesktopLyricsFontSize:F0} px";
@@ -353,10 +415,12 @@ public sealed partial class SettingsPageViewModel : PageViewModel
                 return;
 
             // 绑定在初始化时会先把已经选中的那一项推回来，那不是用户操作。
-            if (string.Equals(Shell.DesktopLyricsFont, value.Key, StringComparison.Ordinal))
+            if (string.Equals(AppSettings.Current.DesktopLyricsFont, value.Key, StringComparison.Ordinal))
                 return;
 
-            Shell.DesktopLyricsFont = value.Key;
+            AppSettings.Current.DesktopLyricsFont = value.Key ?? "";
+            AppSettings.Current.Save();
+            AppMessage.Send(new DesktopLyricsStyleChangedMessage());
         }
     }
 
@@ -372,7 +436,7 @@ public sealed partial class SettingsPageViewModel : PageViewModel
 
     private void UpdateDesktopLyricsPosition(string value)
     {
-        Shell.DesktopLyricsPosition = value switch
+        var position = value switch
         {
             "顶部" => DesktopLyricsPosition.Top,
             "顶部左侧" => DesktopLyricsPosition.TopLeft,
@@ -381,7 +445,10 @@ public sealed partial class SettingsPageViewModel : PageViewModel
             "底部右侧" => DesktopLyricsPosition.BottomRight,
             _ => DesktopLyricsPosition.TopRight
         };
-        AppSettings.Current.DesktopLyricsPosition = value;
+        AppSettings.Current.DesktopLyricsPosition = position;
+        AppSettings.Current.Save();
+        Console.WriteLine($"Send Desktop Lyrics Position Changed: {position}");
+        AppMessage.Send(new DesktopLyricsPositionRequestMessage(position));
     }
 
     private bool _desktopLyricsPlayForegroundIsChanged;
@@ -500,20 +567,23 @@ public sealed partial class SettingsPageViewModel : PageViewModel
 
     private string _localFileStatus = "";
 
+    /// <summary>文件统计的轮次号，只让最后开的那一轮写结果。</summary>
+    private int _localStatusVersion;
+
     /// <summary>
     /// 卡片标题下那行小字。没目录时说怎么开始；有目录时说几条、一共多少文件。
     /// 文件数在后台数，数完才写进来——目录放在机械盘上时同步枚举会卡住设置页。
     /// </summary>
-    public string LocalMusicStatus => !Shell.HasLocalFolders
+    public string LocalMusicStatus => !LocalCatalog.Current.HasFolders
         ? "添加一个目录，歌就会出现在侧栏「本地」里"
         : _localFileStatus.Length > 0
             ? _localFileStatus
             : "正在统计目录里的文件…";
 
     /// <summary>目录列表直接绑外壳那一份，设置页不复制——侧栏和这里是同一秒的同一份数据。</summary>
-    public ObservableCollection<LocalFolder> LocalFolders => Shell.LocalFolders;
+    public ObservableCollection<LocalFolder> LocalFolders => LocalCatalog.Current.Items;
 
-    public bool HasLocalFolders => Shell.HasLocalFolders;
+    public bool HasLocalFolders => LocalCatalog.Current.HasFolders;
 
     // ---------------------------------------------------------------- 已移除的本地歌曲
 
@@ -526,14 +596,14 @@ public sealed partial class SettingsPageViewModel : PageViewModel
     /// <summary>按当前目录清单对齐行。目录没变就不重建，只把首数刷一遍。</summary>
     private void SyncLocalFolderRows()
     {
-        var same = LocalFolderRows.Count == Shell.LocalFolders.Count
+        var same = LocalFolderRows.Count == LocalCatalog.Current.Items.Count
                    && LocalFolderRows.Select(row => row.Folder.Id)
-                       .SequenceEqual(Shell.LocalFolders.Select(folder => folder.Id));
+                       .SequenceEqual(LocalCatalog.Current.Items.Select(folder => folder.Id));
 
         if (!same)
         {
             LocalFolderRows.Clear();
-            foreach (var folder in Shell.LocalFolders)
+            foreach (var folder in LocalCatalog.Current.Items)
                 LocalFolderRows.Add(new LocalFolderRow(folder));
         }
 
@@ -554,32 +624,47 @@ public sealed partial class SettingsPageViewModel : PageViewModel
     /// 改配置里的隐藏名单 → 重扫 → 那一行上的数字回到 0，别的目录不受影响。
     /// 磁盘上的文件从头到尾没动过。
     /// </summary>
-    public async Task RestoreHiddenLocalAsync(LocalFolderRow row)
+    public async Task RestoreHiddenLocalAsync(LocalFolder folder)
     {
-        var count = AppSettings.Current.RestoreHiddenLocalTracksIn(row.Folder.Path);
+        var count = AppSettings.Current.RestoreHiddenLocalTracksIn(folder.Path);
         RefreshHiddenCounts();
 
         if (count == 0)
             return;
 
         await RescanLocalAsync();
-        Shell.SaySuccess($"已恢复「{row.Name}」里被移除的 {count} 首");
+        AppMessage.SaySuccess($"已恢复「{folder.Name}」里被移除的 {count} 首");
     }
 
-    public bool HasLocalFolder(string path) => Shell.HasLocalFolder(path);
+    public bool HasLocalFolder(string path) => LocalCatalog.Current.Has(path);
 
     public async Task AddLocalFolderAsync(string path, string name)
     {
         var folder = LocalFolder.Create(path, name);
-        Shell.AddLocalFolder(folder);
+        LocalCatalog.Current.Add(folder);
 
         NotifyLocalChanged();
         await RefreshLocalFileStatusAsync();
     }
 
+    /// <summary>
+    /// 视图那边选好目录 / 起好名字之后进来。判重也在这里做，
+    /// 免得视图为了问一句「加过没有」又要去读 ViewModel 的属性。
+    /// </summary>
+    private async Task AddLocalFolderFromViewAsync(string path, string name)
+    {
+        if (LocalCatalog.Current.Has(path))
+        {
+            AppMessage.SayWarn("这个目录已经在列表里了，同一份歌不会重复加");
+            return;
+        }
+
+        await AddLocalFolderAsync(path, name);
+    }
+
     public void RemoveLocalFolder(LocalFolder folder)
     {
-        Shell.RemoveLocalFolder(folder);
+        LocalCatalog.Current.Remove(folder);
 
         NotifyLocalChanged();
         _ = RefreshLocalFileStatusAsync();
@@ -588,13 +673,14 @@ public sealed partial class SettingsPageViewModel : PageViewModel
     /// <summary>重新扫一遍（用户往目录里加了歌之后）。</summary>
     public async Task RescanLocalAsync()
     {
-        if (!Shell.HasLocalFolders)
+        if (!LocalCatalog.Current.HasFolders)
         {
             return;
         }
 
-        Shell.LocalPage.Reset();
-        await Shell.LocalPage.ScanAsync();
+        var rescan = new LocalRescanRequestMessage();
+        AppMessage.Send(rescan);
+        await rescan.Completion;
         await RefreshLocalFileStatusAsync();
     }
 
@@ -608,7 +694,11 @@ public sealed partial class SettingsPageViewModel : PageViewModel
     /// <summary>数所有目录里的音频文件。目录可能很大，逐个放后台线程数，数完只改一行说明。</summary>
     private async Task RefreshLocalFileStatusAsync()
     {
-        var folders = Shell.LocalFolders.ToList();
+        // 每次开数给个新版本号：连加几个目录时会同时跑几轮，只让最后开的那一轮写结果，
+        // 否则先数完的旧数字会把新数字盖回去。
+        var version = ++_localStatusVersion;
+
+        var folders = LocalCatalog.Current.Items.ToList();
         if (folders.Count == 0)
         {
             _localFileStatus = "";
@@ -624,7 +714,7 @@ public sealed partial class SettingsPageViewModel : PageViewModel
         }
 
         // 数的过程中用户又加 / 删了目录，这一轮的数字已经对不上，交给下一轮。
-        if (folders.Count != Shell.LocalFolders.Count)
+        if (version != _localStatusVersion || folders.Count != LocalCatalog.Current.Items.Count)
             return;
 
         _localFileStatus = $"{folders.Count} 个目录 · 共 {count} 个音频文件";
@@ -754,7 +844,7 @@ public sealed partial class SettingsPageViewModel : PageViewModel
         await RefreshCacheUsageAsync();
 
         if (moved > 0)
-            Shell.SaySuccess($"缓存目录已换成「{CacheStore.Root}」，搬过去 {moved} 个文件");
+            AppMessage.SaySuccess($"缓存目录已换成「{CacheStore.Root}」，搬过去 {moved} 个文件");
     }
 
     /// <summary>清空缓存（只删 image / audio 两个分区，缓存目录里别的东西不碰）。</summary>
@@ -763,7 +853,7 @@ public sealed partial class SettingsPageViewModel : PageViewModel
         var result = await CacheStore.ClearAsync();
         await RefreshCacheUsageAsync();
 
-        Shell.SaySuccess(result.RemovedFiles > 0
+        AppMessage.SaySuccess(result.RemovedFiles > 0
             ? $"已清掉 {Size(result.FreedBytes)}，{result.RemovedFiles} 个文件"
             : "缓存本来就是空的");
     }
@@ -795,13 +885,11 @@ public sealed partial class SettingsPageViewModel : PageViewModel
 
     public string ConfigPath => CredentialStore.Path;
 
-    /// <summary>账号卡片上的「退出登录 / 扫码登录」直接转发给外壳。</summary>
-    // public IRelayCommand LogoutCommand => Shell.LogoutCommand;
-
+    /// <summary>账号卡片上的「退出登录」：发一条消息，由外壳去清凭证。</summary>
     [RelayCommand]
     private void Logout()
     {
-        Shell.LogoutCommand.Execute(null);
+        AppMessage.Send(new LogoutRequestMessage());
     }
 
     [ObservableProperty] 
@@ -809,7 +897,7 @@ public sealed partial class SettingsPageViewModel : PageViewModel
 
     partial void OnIsFullScreenButtonVisibleChanged(bool value)
     {
-        Shell.FullScreenButtonIsVisible = value;
+        AppMessage.Send(new FullScreenButtonMessage(value));
         AppSettings.Current.FullScreenButtonIsVisible = value;
         AppSettings.Current.Save();
     }

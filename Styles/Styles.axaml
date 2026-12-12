@@ -163,7 +163,7 @@
     <Setter Property="IsHitTestVisible" Value="True" />
   </Style>
   <Style Selector="ui|ToolButton.heart:pointerover /template/ ui|Icon#PART_Icon">
-    <Setter Property="Foreground" Value="#ff6a6a" />
+    <Setter Property="Foreground" Value="#FF6A6A" />
   </Style>
 
   <Style Selector="Button.danger">
@@ -525,5 +525,4 @@
       </Animation>
     </Style.Animations>
   </Style>
-
 </Styles>

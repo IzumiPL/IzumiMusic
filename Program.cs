@@ -2,7 +2,6 @@ using System;
 using System.Linq;
 using Avalonia;
 using IzumiMusic.Cli;
-using IzumiMusic.Models;
 
 namespace IzumiMusic;
 
@@ -24,8 +23,7 @@ sealed class Program
     public static string? ShotPage { get; private set; }
 
     /// <summary>--login-panel 时默认展开哪个扫码标签页。</summary>
-    public static Services.QQMusic.QrProvider ShotLoginProvider { get; private set; }
-        = Services.QQMusic.QrProvider.Qq;
+    public static Services.QQMusic.QrProvider ShotLoginProvider { get; private set; } = Services.QQMusic.QrProvider.Qq;
 
     /// <summary>--add-playlist 时开局就摊开「新建歌单」对话框，方便截图。</summary>
     public static bool ShotAddPlaylist { get; private set; }
@@ -109,6 +107,15 @@ sealed class Program
     /// <summary>--closecheck 时验证默认关闭行为是「收进托盘」且四处同步。</summary>
     public static bool CloseCheckMode { get; private set; }
 
+    /// <summary>--settingscheck 时验证设置页的「显示值 = 落盘值 = 生效值」。</summary>
+    public static bool SettingsCheckMode { get; private set; }
+
+    /// <summary>--playbackcheck 时验证「退出存现场、下次接着听」。</summary>
+    public static bool PlaybackCheckMode { get; private set; }
+
+    /// <summary>--likecheck 时验证播放条的心跟着共享索引走、「添加到」判重索引可用。</summary>
+    public static bool LikeCheckMode { get; private set; }
+
     /// <summary>--exitcheck 时真实复现「选退出程序 → 点 ✕」是否能结束进程。</summary>
     public static bool ExitCheckMode { get; private set; }
 
@@ -171,7 +178,7 @@ sealed class Program
         VolumeCheckMode || GradientCheckMode || CloseCheckMode || ExitCheckMode || HomeCheckMode ||
         LyricsPositionCheckMode || QueueCheckMode || SkipCheckMode || MemoryCheckMode ||
         EditCheckMode || CoverCheckMode || DeleteCheckMode || RadioCheckMode || CacheCheckMode ||
-        NotifyCheckMode || SingleCheckMode;
+        NotifyCheckMode || SingleCheckMode || SettingsCheckMode || PlaybackCheckMode || LikeCheckMode;
 
 
     // Avalonia 初始化前不能碰任何 Avalonia/第三方 API，所以自检分支放在最前面。
@@ -222,6 +229,10 @@ sealed class Program
 
         if (args.Contains("--favprobe"))
             return AccountCli.FavProbe();
+
+        // --addprobe：探重复加歌，服务端是报错还是静默成功（判重逻辑的依据）。
+        if (args.Contains("--addprobe"))
+            return AccountCli.AddProbe();
 
         // --dellist <编号>：清掉自检或手滑建的歌单。
         if (args.Contains("--dellist"))
@@ -431,6 +442,24 @@ sealed class Program
             if (args[i] == "--closecheck")
             {
                 CloseCheckMode = true;
+                continue;
+            }
+
+            if (args[i] == "--settingscheck")
+            {
+                SettingsCheckMode = true;
+                continue;
+            }
+
+            if (args[i] == "--playbackcheck")
+            {
+                PlaybackCheckMode = true;
+                continue;
+            }
+
+            if (args[i] == "--likecheck")
+            {
+                LikeCheckMode = true;
                 continue;
             }
 

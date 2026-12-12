@@ -3,24 +3,48 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
+using IzumiMusic.Messaging;
 using IzumiMusic.Models;
 using IzumiMusic.Services;
+using IzumiMusic.Services.Runtime;
 
 namespace IzumiMusic.ViewModels.Pages;
 
 /// <summary>
 /// 本地音乐页。
 ///
-/// 目录列表在外壳上（<see cref="MainViewModel.LocalFolders"/>），这一页只负责
+/// 目录列表在共享状态 <see cref="LocalCatalog"/> 里，这一页只负责
 /// 「按当前选中的目录扫一遍、把结果装进列表」。侧栏点「本地音乐」是全部目录合在一起，
-/// 点某个目录只看那一个——两者的区别只有 <see cref="ActiveFolderId"/> 一个字段。
+/// 点某个目录只看那一个——两者的区别只有 <c>ActiveFolderId</c> 一个字段。
 ///
 /// 扫描走 <see cref="LocalLibrary"/>，在后台线程做，期间页面显示加载遮罩，
 /// 和在线页面完全一致——用户不需要知道哪些是本地、哪些是网络的。
 /// </summary>
-public sealed class LocalPageViewModel(MainViewModel shell) : PageViewModel(shell)
+public sealed class LocalPageViewModel : PageViewModel
 {
-    private string? _activeFolderId;
+    public LocalPageViewModel()
+    {
+        // 设置页改完目录之后要重扫，但它拿不到这一页的对象，只能发消息。
+        AppMessage.Handle<LocalRescanRequestMessage>(this, message =>
+        {
+            Reset();
+            message.Completion = ScanAsync();
+        });
+
+        // 侧栏换目录：先改筛选并作废缓存的列表，紧接着那次导航才会真的重扫。
+        // 只作废不在这里扫——导航本来就会走 LoadAsync，重扫一次就够了。
+        AppMessage.Handle<LocalFolderSelectedMessage>(this, message =>
+        {
+            if (string.Equals(ActiveFolderId, message.FolderId, StringComparison.Ordinal))
+            {
+                // 点的是当前这一行：当成「重新刷一遍」。
+                Invalidate();
+                return;
+            }
+
+            SelectFolder(message.FolderId);
+        });
+    }
 
     public override MusicPage Kind => MusicPage.Local;
 
@@ -46,37 +70,42 @@ public sealed class LocalPageViewModel(MainViewModel shell) : PageViewModel(shel
     public override bool CanRemoveFromLocal => true;
 
     /// <summary>当前筛的目录；null 表示「全部本地音乐」。</summary>
-    public string? ActiveFolderId => _activeFolderId;
+    public string? ActiveFolderId => LocalCatalog.Current.ActiveFolderId;
 
-    public string ActiveFolderName => _activeFolderId is { } id
-        ? Shell.FindLocalFolder(id)?.Name ?? "本地音乐"
+    public string ActiveFolderName => ActiveFolderId is { } id
+        ? LocalCatalog.Current.Find(id)?.Name ?? "本地音乐"
         : "全部本地音乐";
 
     public bool HasFolder => TargetFolders.Count > 0;
 
     /// <summary>这次要扫的目录。全部模式下是所有目录，单目录模式下就那一条。</summary>
-    private IReadOnlyList<LocalFolder> TargetFolders => _activeFolderId is { } id
-        ? Shell.LocalFolders.Where(folder => folder.Id == id).ToList()
-        : [.. Shell.LocalFolders];
+    private IReadOnlyList<LocalFolder> TargetFolders => ActiveFolderId is { } id
+        ? LocalCatalog.Current.Items.Where(folder => folder.Id == id).ToList()
+        : [.. LocalCatalog.Current.Items];
 
     /// <summary>
     /// 切到某个目录。只改「看哪个」，不在这里发扫描——调用方（侧栏点击 / 设置页）
-    /// 统一走 <see cref="MainViewModel.SwitchToAsync"/>，由页面自己的 LoadAsync 决定要不要扫。
+    /// 统一走导航，由页面自己的 LoadAsync 决定要不要扫。
     /// </summary>
     public void SelectFolder(string? id)
     {
-        if (string.Equals(_activeFolderId, id, StringComparison.Ordinal))
+        if (string.Equals(ActiveFolderId, id, StringComparison.Ordinal))
             return;
 
-        _activeFolderId = id;
+        LocalCatalog.Current.SetActive(id);
         Invalidate();
 
+        OnFolderChanged();
+    }
+
+    /// <summary>目录集合或筛选变了之后的公共通知。</summary>
+    private void OnFolderChanged()
+    {
         OnPropertyChanged(nameof(ActiveFolderId));
         OnPropertyChanged(nameof(ActiveFolderName));
         OnPropertyChanged(nameof(HasFolder));
         OnPropertyChanged(nameof(Subtitle));
-
-        Shell.RefreshNavKey();
+        OnPropertyChanged(nameof(IsEmptyVisible));
     }
 
     public override async Task LoadAsync(bool force = false)
@@ -90,9 +119,7 @@ public sealed class LocalPageViewModel(MainViewModel shell) : PageViewModel(shel
     /// <summary>重新扫一遍。设置页改完目录之后也走这里。</summary>
     public async Task ScanAsync()
     {
-        OnPropertyChanged(nameof(HasFolder));
-        OnPropertyChanged(nameof(ActiveFolderName));
-        OnPropertyChanged(nameof(Subtitle));
+        OnFolderChanged();
 
         var folders = TargetFolders;
         if (folders.Count == 0)
@@ -159,8 +186,7 @@ public sealed class LocalPageViewModel(MainViewModel shell) : PageViewModel(shel
     {
         Invalidate();
         ClearTracks();
-        OnPropertyChanged(nameof(HasFolder));
-        OnPropertyChanged(nameof(Subtitle));
+        OnFolderChanged();
     }
 
     protected override void OnTracksFilled()

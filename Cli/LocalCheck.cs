@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using IzumiMusic.Messaging;
 using IzumiMusic.Models;
 using IzumiMusic.Services;
 using IzumiMusic.ViewModels;
@@ -66,6 +67,7 @@ public static class LocalCheck
 
         // 逐个目录点一遍，行数不能超过总数；单目录相加应不小于总数（去重只会更少）。
         var sum = 0;
+        var perFolder = new Dictionary<string, int>(StringComparer.Ordinal);
         foreach (var folder in folders)
         {
             vm.LocalPage.SelectFolder(folder.Id);
@@ -73,6 +75,7 @@ public static class LocalCheck
 
             var count = vm.LocalPage.Tracks.Count;
             sum += count;
+            perFolder[folder.Id] = count;
 
             // 目录行和「本地音乐」同层，命中哪一行全靠键：高亮没跟过来就说明键算错了。
             var expected = $"lf:{folder.Id}";
@@ -101,6 +104,51 @@ public static class LocalCheck
         if (vm.LocalPage.Tracks.Count != total)
         {
             Console.WriteLine("切回「全部」之后行数不对。");
+            ok = false;
+        }
+
+        // ---------------------------------------------------------------- 侧栏换目录
+        // 用户报的问题：已经在本地页时点侧栏另一个目录，右侧内容不动。
+        // 走的是真实链路——发 LocalFolderSelectedMessage 再导航（和 MainWindow 里那两行一致）。
+        // 判断「真的重扫了」不看行数（只有一个目录时换成它，行数本来相同），
+        // 而是看列表元素是不是**换了一批对象**：扫描每次都重新造 Track。
+        var before = vm.LocalPage.Tracks.FirstOrDefault();
+
+        var pick = folders[0];
+        AppMessage.Send(new LocalFolderSelectedMessage(pick.Id));
+        await vm.SwitchToAsync(MusicPage.Local);
+
+        var after = vm.LocalPage.Tracks.FirstOrDefault();
+        var switched = vm.LocalPage.Tracks.Count;
+        Console.WriteLine($"页内换目录：{vm.LocalPage.Subtitle} → {switched} 首（侧栏键 {vm.NavKey}）");
+
+        if (switched > 0 && ReferenceEquals(before, after))
+        {
+            Console.WriteLine("  换目录之后列表还是同一批对象，说明根本没重扫。");
+            ok = false;
+        }
+
+        if (vm.LocalPage.ActiveFolderId != pick.Id)
+        {
+            Console.WriteLine("  换目录之后 ActiveFolderId 没跟着变。");
+            ok = false;
+        }
+
+        if (!vm.LocalPage.Subtitle.StartsWith(pick.Name, StringComparison.Ordinal))
+        {
+            Console.WriteLine($"  抬头还写着「{vm.LocalPage.Subtitle}」，没换成「{pick.Name}」。");
+            ok = false;
+        }
+
+        if (switched != perFolder[pick.Id])
+        {
+            Console.WriteLine($"  行数 {switched} 与这个目录该有的 {perFolder[pick.Id]} 不符。");
+            ok = false;
+        }
+
+        if (vm.NavKey != $"lf:{pick.Id}")
+        {
+            Console.WriteLine($"  侧栏高亮键是 {vm.NavKey ?? "（空）"}，应为 lf:{pick.Id}。");
             ok = false;
         }
 

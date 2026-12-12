@@ -129,7 +129,7 @@ public static class EditCheck
             return 12;
         }
 
-        await settings.RestoreHiddenLocalAsync(row);
+        await settings.RestoreHiddenLocalAsync(row.Folder);
 
         if (AppSettings.Current.HiddenLocalTracks.Contains(path, StringComparer.OrdinalIgnoreCase))
         {

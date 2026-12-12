@@ -1,24 +1,22 @@
 using System;
 using System.Collections.Generic;
-using System.ComponentModel;
 using System.Linq;
-using System.Threading;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Animation;
 using Avalonia.Animation.Easings;
 using Avalonia.Controls;
+using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Platform;
-using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.Input;
-using CommunityToolkit.Mvvm.Messaging;
+using IzumiMusic.Messaging;
 using IzumiMusic.Models;
 using IzumiMusic.Services;
-using IzumiMusic.ViewModels;
+using IzumiMusic.Services.Runtime;
 using IzumiMusic.Views.Controls;
 using IzumiMusic.Views.Dialogs;
 using IzumiUI.Controls;
@@ -32,33 +30,22 @@ namespace IzumiMusic.Views;
 /// 这样标题栏、圆角、投影都由库统一绘制，三个平台的观感一致，
 /// 也不会出现「内容区是 Fluent、标题栏还是系统老样式」的割裂。
 ///
-/// 这里还管两件「视图才有资格管」的事：
-/// <list type="bullet">
-/// <item>侧栏是静态 XAML + 动态歌单子项，点击要翻成导航命令；</item>
-/// <item>登录 / 新建歌单 / 改名 / 删除确认都是 ActionDialog，弹窗需要窗口实例。</item>
-/// </list>
-/// ViewModel 只暴露状态（IsLoginOpen 之类），开不开窗由这里决定——
-/// 这样命令行自检（--login-panel）只要改状态就能把同一套弹窗调出来。
+/// 这里管的是「视图才有资格管」的事：侧栏、弹窗、覆盖层动画、托盘、桌面歌词窗口。
+/// **窗口不持有任何 ViewModel**：它订阅消息，知道「要开登录框」「歌词要滑出来」，
+/// 但不知道是谁发的；需要状态时读共享服务（<see cref="PlaybackSnapshot"/> /
+/// <see cref="PlaylistCatalog"/> / <see cref="LocalCatalog"/>），需要别人做事就发消息。
 /// </summary>
 public partial class MainWindow : IzumiWindow
 {
-    private MainViewModel? _vm;
-
     private ActionDialog? _loginDialog;
     private ActionDialog? _createDialog;
     private ActionDialog? _renameDialog;
 
-    /// <summary>桌面歌词窗口。状态在 ViewModel 上，真正的窗口在这里开关。</summary>
+    /// <summary>桌面歌词窗口。状态在外壳上，真正的窗口在这里开关。</summary>
     private DesktopLyricsWindow? _desktopLyrics;
 
     /// <summary>系统托盘图标。程序启动就建，和「关闭时收进托盘」这个设置无关。</summary>
     private TrayIcon? _tray;
-
-    /// <summary>
-    /// 系统媒体卡（Linux 的 MPRIS）。跟着 ViewModel 走：换 VM 就重建一份，
-    /// 真退出时释放总线名——不然下次启动会和「上一个还没散干净的自己」抢名字。
-    /// </summary>
-    private Services.MediaSession.NowPlayingBridge? _mediaSession;
 
     /// <summary>托盘菜单正在准备重建（一次状态变化可能连发好几条通知，合并成一帧）。</summary>
     private bool _trayMenuQueued;
@@ -68,14 +55,14 @@ public partial class MainWindow : IzumiWindow
 
     private bool _isLyricsAnimating;
 
+    /// <summary>歌词层当前是不是打开着。Esc 要用它判断，等不到 ViewModel 的属性变化。</summary>
+    private bool _lyricsOpen;
+
     /// <summary>整块歌词覆盖层的位移。XAML 里写 x:Name 不会生成字段，直接在这里建。</summary>
     private readonly TranslateTransform _lyricsShift = new();
 
     /// <summary>窗口还没 Loaded 时收到的「要开弹窗」请求，等 Opened 之后再补。</summary>
-    private bool _pendingLogin;
-
-    private bool _pendingCreate;
-    private bool _pendingRename;
+    private readonly Queue<DialogKind> _pendingDialogs = new();
 
     /// <summary>重建侧栏子项是 Clear + 逐条 Add，合并到一帧里做，避免建 N 个歌单时重建 N 次。</summary>
     private bool _playlistRebuildQueued;
@@ -91,6 +78,7 @@ public partial class MainWindow : IzumiWindow
         InitializeComponent();
 
         CreateTrayIcon();
+        RegisterMessages();
 
         // 程序层面的退出请求（Cmd 的 Shutdown、系统注销）不该被「收进托盘」拦下：
         // 先把 _exiting 立起来，Closing 就会照正常流程走。
@@ -100,6 +88,78 @@ public partial class MainWindow : IzumiWindow
         InitializeLyricsOverlayTransitions();
         InitializeTitleBar();
         InitializeKeyBindings();
+
+        SubscribeSharedState();
+    }
+
+    // ---------------------------------------------------------------- 消息
+
+    /// <summary>
+    /// 窗口要处理的所有请求都在这里。
+    ///
+    /// 一律只看消息名字，不看发送者：登录框可能是用户点的，也可能是自检脚本改状态触发的，
+    /// 对窗口来说完全是同一件事。
+    /// </summary>
+    private void RegisterMessages()
+    {
+        AppMessage.Handle<DialogRequestMessage>(this, message => OpenDialog(message.Kind, message.Title));
+        AppMessage.Handle<DialogCloseRequestMessage>(this, message => CloseDialog(message.Kind));
+
+        AppMessage.Handle<LyricsOverlayRequestMessage>(this, message =>
+        {
+            _lyricsOpen = message.Open;
+
+            if (message.Open)
+                ShowLyricsOverlay();
+            else
+                HideLyricsOverlay();
+        });
+
+        AppMessage.Handle<DesktopLyricsVisibilityMessage>(this, message =>
+        {
+            if (message.Open)
+                ShowDesktopLyrics();
+            else
+                CloseDesktopLyrics();
+
+            QueueTrayMenuUpdate();
+        });
+
+        AppMessage.Handle<DesktopLyricsPositionRequestMessage>(this, message =>
+        {
+            Console.WriteLine("triggered pos req");
+            if (_desktopLyrics == null)
+            {
+                try
+                {
+                    _desktopLyrics?.LyricsPosition = message.Position;
+                }
+                catch
+                {
+                    //
+                }
+                return;
+            }
+            _desktopLyrics.LyricsPosition = message.Position;
+        });
+        AppMessage.Handle<ScrollQueueToCurrentMessage>(this, _ => ScrollQueueToCurrent());
+        AppMessage.Handle<ActivateWindowMessage>(this, _ => ActivateFromExternalRequest());
+    }
+
+    /// <summary>
+    /// 订阅共享状态。窗口读的是服务，不是某个 ViewModel：
+    /// 侧栏要跟着歌单 / 目录变，托盘菜单要跟着播放态变。
+    /// </summary>
+    private void SubscribeSharedState()
+    {
+        PlaylistCatalog.Current.Items.CollectionChanged += (_, _) => QueuePlaylistRebuild();
+        PlaylistCatalog.Current.SelectionChanged += (_, _) => SyncSidebarSelection();
+
+        // 目录行跟着集合本身走（不只看 Add / Remove 这两个方法）：
+        // 谁要是直接改 LocalCatalog.Items，侧栏也得跟着变。切到某个目录不影响有哪些行，所以不用 Changed。
+        LocalCatalog.Current.Items.CollectionChanged += (_, _) => QueueLocalRebuild();
+        PlaybackSnapshot.Current.Changed += (_, _) => QueueTrayMenuUpdate();
+        PageCatalog.Current.CurrentPageChanged += (_, _) => SyncSidebarSelection();
     }
 
     private void InitializeLyricsOverlayTransitions()
@@ -125,7 +185,7 @@ public partial class MainWindow : IzumiWindow
 
     private void InitializeKeyBindings()
     {
-        KeyBindings.Add(new KeyBinding()
+        KeyBindings.Add(new KeyBinding
         {
             Gesture = new KeyGesture(Key.F, KeyModifiers.Control),
             Command = new RelayCommand(() => SearchTextBox.Focus())
@@ -151,16 +211,21 @@ public partial class MainWindow : IzumiWindow
     {
         base.OnKeyDown(e);
 
-        if (e.Key != Key.Escape || _vm is not { IsLyricsOpen: true } || _isLyricsAnimating)
+        if (e.Key != Key.Escape || !_lyricsOpen || _isLyricsAnimating)
             return;
 
         // 弹窗也吃 Esc：登录 / 新建歌单开着的时候让它先关，别把歌词页一起收掉。
-        if (_vm.IsLoginOpen || _vm.IsAddPlaylistOpen || _vm.IsRenameOpen)
+        if (IsAnyDialogOpen)
             return;
 
-        _vm.CloseLyricsCommand.Execute(null);
+        AppMessage.Send(new CloseLyricsRequestMessage());
         e.Handled = true;
     }
+
+    private bool IsAnyDialogOpen =>
+        _loginDialog is { IsVisible: true } ||
+        _createDialog is { IsVisible: true } ||
+        _renameDialog is { IsVisible: true };
 
     protected override bool CustomComplexHitTest(InputElement? element)
     {
@@ -177,6 +242,12 @@ public partial class MainWindow : IzumiWindow
         UpdateDrawerBounds();
         SyncLyricsOverlay();
         AttachInfoBar();
+
+        // 共享状态是在窗口构造时才订阅的，而 LocalCatalog.Load() / 首份歌单都在那之前就跑完了：
+        // 那次事件窗口没听见，侧栏就一直是空的（歌单能显示只是因为后面还有一次账户刷新）。
+        // 挂完树补一次整表对齐，之后才交给 Changed / CollectionChanged。
+        RebuildPlaylistItems();
+        RebuildLocalItems();
     }
 
     /// <summary>
@@ -200,52 +271,21 @@ public partial class MainWindow : IzumiWindow
         InfoBarService.InfoBarManager = host.GetManager<InfoBarManager>();
     }
 
-    protected override void OnDataContextChanged(EventArgs e)
-    {
-        base.OnDataContextChanged(e);
-
-        if (_vm is not null)
-        {
-            _vm.PropertyChanged -= OnViewModelPropertyChanged;
-            _vm.Playlists.CollectionChanged -= OnPlaylistsChanged;
-            _vm.LocalFolders.CollectionChanged -= OnLocalFoldersChanged;
-        }
-
-        _vm = DataContext as MainViewModel;
-
-        // 媒体卡挂在窗口上（而不是 VM 里）：将来 Windows 的 SMTC 要窗口句柄，
-        // 而「把窗口抬到前台」也是窗口自己的事。VM 为空时先收掉旧的。
-        _mediaSession?.Dispose();
-        _mediaSession = _vm is null ? null : Services.MediaSession.NowPlayingBridge.Attach(_vm, ActivateFromExternalRequest);
-
-        if (_vm is null)
-            return;
-
-        _vm.PropertyChanged += OnViewModelPropertyChanged;
-        _vm.Playlists.CollectionChanged += OnPlaylistsChanged;
-        _vm.LocalFolders.CollectionChanged += OnLocalFoldersChanged;
-        RebuildPlaylistItems();
-        RebuildLocalItems();
-        RebuildTrayMenu();
-        SyncLyricsOverlay();
-    }
-
     /// <summary>
-    /// 让覆盖层的可见性与 ViewModel 对齐。
+    /// 让覆盖层的可见性与当前状态对齐。
     ///
-    /// 正常流程是属性变化驱动（<see cref="ShowLyricsOverlay"/> / <see cref="HideLyricsOverlay"/>），
-    /// 这里是给「窗口出现时歌词已经是打开状态」兜底——截图自检会先设 <c>IsLyricsOpen</c> 再截图，
+    /// 正常流程是消息驱动（<see cref="ShowLyricsOverlay"/> / <see cref="HideLyricsOverlay"/>），
+    /// 这里是给「窗口出现时歌词已经是打开状态」兜底——截图自检会先改状态再截图，
     /// 不能指望那一下动画跑完。
     /// </summary>
     private void SyncLyricsOverlay()
     {
-        // _lyricsHideCts?.Cancel();
         _lyricsShift.Y = 0;
-        LyricsOverlay.IsVisible = _vm?.IsLyricsOpen == true;
+        LyricsOverlay.IsVisible = _lyricsOpen;
 
         // 标题栏内容（搜索框）是画在内容之上的，背景盖不住它。
-        // 素材页打开时直接收起标题栏内容，只留模板右上角那排窗口按钮。
-        TitleBarTemplateSettings.ContentIsVisible = _vm?.IsLyricsOpen != true;
+        // 歌词页打开时直接收起标题栏内容，只留模板右上角那排窗口按钮。
+        TitleBarTemplateSettings.ContentIsVisible = !_lyricsOpen;
     }
 
     /// <summary>
@@ -254,7 +294,7 @@ public partial class MainWindow : IzumiWindow
     /// </summary>
     private async void ShowLyricsOverlay()
     {
-        if (_isLyricsAnimating)
+        if (_isLyricsAnimating || LyricsOverlay.IsVisible)
             return;
 
         _isLyricsAnimating = true;
@@ -287,7 +327,7 @@ public partial class MainWindow : IzumiWindow
     /// </summary>
     private async void HideLyricsOverlay()
     {
-        if (_isLyricsAnimating)
+        if (_isLyricsAnimating || !LyricsOverlay.IsVisible)
             return;
 
         _isLyricsAnimating = true;
@@ -300,7 +340,7 @@ public partial class MainWindow : IzumiWindow
             Classes.Remove("has_lyrics");
             await Task.Delay(380);
 
-            if (_vm?.IsLyricsOpen == true)
+            if (_lyricsOpen)
                 return;
 
             LyricsOverlay.IsVisible = false;
@@ -312,23 +352,24 @@ public partial class MainWindow : IzumiWindow
         }
     }
 
+    // ---------------------------------------------------------------- 侧栏
+
     /// <summary>
     /// 侧栏点击。
     ///
-    /// 键的格式在 ViewModel 那边定（见 <see cref="MainViewModel.NavKey"/>）：
-    /// 固定页用 "home" / "daily" 这种短键，歌单用 "pl:&lt;dissId&gt;"。
-    /// 这样侧栏不需要认识任何 ViewModel 类型。
+    /// 键的格式在外面定：固定页用 "home" / "daily" 这种短键，歌单用 "pl:&lt;dissId&gt;"。
+    /// 这样侧栏不需要认识任何页面，窗口也不需要。
     /// </summary>
     private void OnSidebarItemInvoked(object? sender, SidebarItemInvokedEventArgs e)
     {
-        if (_vm is null || e.Item.Key is not { Length: > 0 } key)
+        if (e.Item.Key is not { Length: > 0 } key)
             return;
 
         if (key.StartsWith("pl:", StringComparison.Ordinal))
         {
             if (long.TryParse(key[3..], out var dissId))
             {
-                var row = _vm.Playlists.FirstOrDefault(p => p.Brief.DissId == dissId);
+                var row = PlaylistCatalog.Current.Items.FirstOrDefault(p => p.Brief.DissId == dissId);
                 if (row is not null)
                 {
                     // 子项只在自己展开时才有行；收起状态下点了别处再选歌单，得先把树摊开，
@@ -336,7 +377,7 @@ public partial class MainWindow : IzumiWindow
                     if (this.FindControl<SidebarItem>("PlaylistRoot") is { IsExpanded: false } root)
                         root.IsExpanded = true;
 
-                    _vm.PlaylistsPage.SelectPlaylistCommand.Execute(row);
+                    AppMessage.Send(new PlaylistSelectedMessage(row));
                 }
             }
 
@@ -344,12 +385,12 @@ public partial class MainWindow : IzumiWindow
         }
 
         // 本地目录：一条目录一个键，点进去只看那一个目录的歌。
+        // 选中项交给本地页自己处理（它会作废已扫的列表），随后导航才会真的重扫；
+        // 之前这里直接改 LocalCatalog 再导航，页面已经“加载过”就整个跳过，右侧一直不变。
         if (key.StartsWith("lf:", StringComparison.Ordinal))
         {
-            if (_vm.LocalPage.ActiveFolderId != key[3..])
-                _vm.LocalPage.SelectFolder(key[3..]);
-
-            _ = _vm.SwitchToAsync(_vm.LocalPage);
+            AppMessage.Send(new LocalFolderSelectedMessage(key[3..]));
+            AppMessage.Navigate(MusicPage.Local);
             return;
         }
 
@@ -357,8 +398,8 @@ public partial class MainWindow : IzumiWindow
         // 但没登录时它下面一条子项都没有，点下去毫无反应，所以这里改成引导登录。
         if (key == "playlists")
         {
-            if (!_vm.IsLoggedIn)
-                _vm.OpenLoginCommand.Execute(null);
+            if (!AccountState.Current.IsLoggedIn)
+                AppMessage.Send(new LoginRequestMessage());
             return;
         }
 
@@ -374,10 +415,32 @@ public partial class MainWindow : IzumiWindow
         };
 
         if (page is { } target)
-            _vm.SelectPageCommand.Execute(target);
+            AppMessage.Navigate(target);
     }
 
-    private void OnPlaylistsChanged(object? sender, EventArgs e)
+    /// <summary>
+    /// 侧栏当前该高亮哪一项。窗口自己按共享状态算，不去读 ViewModel 的 NavKey。
+    /// </summary>
+    private static string? ComputeNavKey() => PageCatalog.Current.CurrentKind switch
+    {
+        MusicPage.Home => "home",
+        MusicPage.Daily => "daily",
+        MusicPage.Radio => "radio",
+        MusicPage.Toplist => "toplist",
+        MusicPage.Purchased => "purchased",
+        MusicPage.Local => LocalCatalog.Current.ActiveFolderId is { Length: > 0 } folderId ? $"lf:{folderId}" : null,
+        MusicPage.Settings => "settings",
+        MusicPage.Playlists => PlaylistCatalog.Current.Selected is { } p ? $"pl:{p.Brief.DissId}" : null,
+        _ => null,
+    };
+
+    private void SyncSidebarSelection()
+    {
+        if (this.FindControl<Sidebar>("NavSidebar") is { } nav)
+            nav.SelectedKey = ComputeNavKey();
+    }
+
+    private void QueuePlaylistRebuild()
     {
         if (_playlistRebuildQueued)
             return;
@@ -398,16 +461,15 @@ public partial class MainWindow : IzumiWindow
     /// Sidebar 监听子集合的变化后自己重排，所以这里只管把 <see cref="SidebarItem"/> 造出来，
     /// 不碰展开状态、也不碰行高：行的尺寸与过场都由控件负责。
     /// 子项不带图标（歌单太多时图标会变成噪音），只带首数徽标。
-    /// 「新建歌单」不在这一串里——它是侧栏底部的独立按钮，点的是弹窗不是切页。
     /// </summary>
     private void RebuildPlaylistItems()
     {
-        if (this.FindControl<SidebarItem>("PlaylistRoot") is not { } root || _vm is null)
+        if (this.FindControl<SidebarItem>("PlaylistRoot") is not { } root)
             return;
 
         root.Items.Clear();
 
-        foreach (var playlist in _vm.Playlists)
+        foreach (var playlist in PlaylistCatalog.Current.Items)
         {
             root.Items.Add(new SidebarItem
             {
@@ -417,13 +479,12 @@ public partial class MainWindow : IzumiWindow
             });
         }
 
-        // 重建之后原来选中的那一行是新对象，绑定不会重新推一次（NavKey 没变），
+        // 重建之后原来选中的那一行是新对象，绑定不会重新推一次，
         // 所以显式按键再认领一次，切页回来时高亮才不会丢。
-        if (this.FindControl<Sidebar>("NavSidebar") is { } nav)
-            nav.SelectedKey = _vm.NavKey;
+        SyncSidebarSelection();
     }
 
-    private void OnLocalFoldersChanged(object? sender, EventArgs e)
+    private void QueueLocalRebuild()
     {
         if (_localRebuildQueued)
             return;
@@ -439,7 +500,7 @@ public partial class MainWindow : IzumiWindow
     }
 
     /// <summary>
-    /// 让侧栏「本地」分组里的行与 <see cref="MainViewModel.LocalFolders"/> 对齐。
+    /// 让侧栏「本地」分组里的行与 <see cref="LocalCatalog"/> 对齐。
     ///
     /// 这一组里没有写死的行，全是目录：一条目录一行，点了就只看那个目录。
     /// 没有目录时整组隐藏（一个点不动的空标题比没有更糟）。
@@ -451,21 +512,21 @@ public partial class MainWindow : IzumiWindow
     /// </remarks>
     private void RebuildLocalItems()
     {
-        if (_vm is null || this.FindControl<Sidebar>("NavSidebar") is not { } nav)
+        if (this.FindControl<Sidebar>("NavSidebar") is not { } nav)
             return;
 
         if (FindLocalSection(nav) is not { } section)
             return;
 
-        section.IsVisible = _vm.HasLocalFolders;
+        section.IsVisible = LocalCatalog.Current.HasFolders;
         if (!section.IsVisible)
         {
             section.Items.Clear();
             return;
         }
 
-        var byKey = new Dictionary<string, LocalFolder>(_vm.LocalFolders.Count, StringComparer.Ordinal);
-        foreach (var folder in _vm.LocalFolders)
+        var byKey = new Dictionary<string, LocalFolder>(LocalCatalog.Current.Items.Count, StringComparer.Ordinal);
+        foreach (var folder in LocalCatalog.Current.Items)
             byKey[$"lf:{folder.Id}"] = folder;
 
         // 先摘掉已经被删掉的目录行。
@@ -491,7 +552,7 @@ public partial class MainWindow : IzumiWindow
         }
 
         // 按配置里的顺序补：新加的目录排在最后，和设置页里的顺序一致。
-        foreach (var folder in _vm.LocalFolders)
+        foreach (var folder in LocalCatalog.Current.Items)
         {
             var key = $"lf:{folder.Id}";
             if (!shown.Add(key))
@@ -505,7 +566,7 @@ public partial class MainWindow : IzumiWindow
             });
         }
 
-        nav.SelectedKey = _vm.NavKey;
+        SyncSidebarSelection();
     }
 
     /// <summary>
@@ -514,70 +575,6 @@ public partial class MainWindow : IzumiWindow
     /// </summary>
     private static SidebarSection? FindLocalSection(Sidebar nav) =>
         nav.Sections.FirstOrDefault(section => section.Header == "本地");
-
-    private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
-    {
-        switch (e.PropertyName)
-        {
-            case nameof(MainViewModel.IsLoginOpen):
-                if (_vm!.IsLoginOpen)
-                    ShowLoginDialog();
-                else
-                    CloseLoginDialog();
-                break;
-
-            case nameof(MainViewModel.IsAddPlaylistOpen):
-                if (_vm!.IsAddPlaylistOpen)
-                    ShowCreatePlaylistDialog();
-                else
-                    CloseDialog(_createDialog);
-                break;
-
-            case nameof(MainViewModel.IsRenameOpen):
-                if (_vm!.IsRenameOpen)
-                    ShowRenameDialog();
-                else
-                    CloseDialog(_renameDialog);
-                break;
-
-            case nameof(MainViewModel.IsDesktopLyricsOpen):
-                if (_vm!.IsDesktopLyricsOpen)
-                    ShowDesktopLyrics();
-                else
-                    CloseDesktopLyrics();
-                QueueTrayMenuUpdate();
-                break;
-
-            case nameof(MainViewModel.IsLyricsOpen):
-                if (_vm!.IsLyricsOpen)
-                    ShowLyricsOverlay();
-                else
-                    HideLyricsOverlay();
-                break;
-
-            // 抽屉一打开就滚到正在播的那一首: 队列长起来之后, 用户第一眼该看到的是「现在这首」。
-            case nameof(MainViewModel.IsQueueOpen):
-                if (_vm!.IsQueueOpen)
-                    ScrollQueueToCurrent();
-                break;
-
-            // 托盘菜单上的文字跟着播放状态走，这两项一有变化就重搭一次。
-            // 音量不在这里：托盘菜单没有音量项（上一轮整块删掉了），跟着重搭纯属白做，
-            // 拖一次 Slider 会连着触发几十次。
-            case nameof(MainViewModel.IsPlaying):
-            case nameof(MainViewModel.NowPlayingTitle):
-                QueueTrayMenuUpdate();
-                break;
-
-            case nameof(MainViewModel.DesktopLyricsPosition):
-            {
-                var pos = _vm?.DesktopLyricsPosition;
-                if (pos is DesktopLyricsPosition p)
-                    UpdateDesktopLyricsPosition(p);
-                break;
-            }
-        }
-    }
 
     // ---------------------------------------------------------------- 播放列表抽屉
 
@@ -594,10 +591,23 @@ public partial class MainWindow : IzumiWindow
     {
         await Task.Delay(340);
 
-        if (_vm is not { IsQueueOpen: true } vm || QueueScroller is not { } scroller)
+        if (QueueScroller is not { } scroller)
             return;
 
-        var index = vm.CurrentTrack is { } current ? vm.QueueItems.IndexOf(current) : -1;
+        var current = PlaybackSnapshot.Current.Track;
+        if (current is null)
+            return;
+
+        var index = -1;
+        for (var i = 0; i < QueueList.Items.Count; i++)
+        {
+            if (ReferenceEquals(QueueList.Items[i], current))
+            {
+                index = i;
+                break;
+            }
+        }
+
         if (index < 0)
             return;
 
@@ -610,35 +620,34 @@ public partial class MainWindow : IzumiWindow
     /// <summary>抽屉里右键一行: 立即播放 / 从播放列表移除。</summary>
     private void OnQueueRowContextRequested(object? sender, ContextRequestedEventArgs e)
     {
-        if (_vm is not { } vm || sender is not Control { DataContext: TrackRow row } source)
+        if (sender is not Control { DataContext: TrackRow row } source)
             return;
 
         var menu = RowMenu.Create();
-        menu.Items.Add(RowMenu.Item("立即播放", () => vm.PlayQueueRowCommand.ExecuteAsync(row)));
+        menu.Items.Add(RowMenu.Item("立即播放", () => AppMessage.Play(row)));
         menu.Items.Add(new Separator());
-        menu.Items.Add(RowMenu.Item("从播放列表移除", () => vm.RemoveFromQueueCommand.Execute(row)));
+        menu.Items.Add(RowMenu.Item("从播放列表移除", () => AppMessage.Send(new RemoveFromQueueMessage(row))));
         menu.Open(source);
         e.Handled = true;
     }
 
+    // ---------------------------------------------------------------- 桌面歌词
+
     private void ShowDesktopLyrics()
     {
-        if (_vm is not { } vm)
-            return;
-
         if (_desktopLyrics is null)
         {
-            var window = new DesktopLyricsWindow { DataContext = vm };
+            // DataContext 交给窗口继承：桌面歌词的 XAML 绑定的是同一份外壳状态。
+            var window = new DesktopLyricsWindow { DataContext = DataContext, LyricsPosition = AppSettings.Current.DesktopLyricsPosition};
 
-            // 用户点窗口上的关闭（右键菜单）时，把 ViewModel 的状态收回去。
+            // 用户点窗口上的关闭（右键菜单）时，让外壳把状态收回去。
             window.Closed += (_, _) =>
             {
                 if (!ReferenceEquals(_desktopLyrics, window))
                     return;
 
                 _desktopLyrics = null;
-                if (vm.IsDesktopLyricsOpen)
-                    vm.IsDesktopLyricsOpen = false;
+                AppMessage.Send(new DesktopLyricsClosedMessage());
             };
 
             _desktopLyrics = window;
@@ -650,8 +659,9 @@ public partial class MainWindow : IzumiWindow
             // 关闭主窗口时另有 Closing 兜底，不会留下没人管的浮窗。
             // Show 之后读回上次关窗时的位置（没有记忆才底部居中），
             // 别再无条件 PlaceBottomCenter，否则用户拖过的位置会被盖掉。
+            // _desktopLyrics.LyricsPosition = AppSettings.Current.DesktopLyricsPosition;
             _desktopLyrics.Show();
-            _desktopLyrics.RestorePosition();
+            _desktopLyrics.UpdateDesktopLyricsPosition();
         }
     }
 
@@ -666,51 +676,65 @@ public partial class MainWindow : IzumiWindow
         window?.Close();
     }
 
-    public void UpdateDesktopLyricsPosition(DesktopLyricsPosition position)
-    {
-        _desktopLyrics?.LyricsPosition = position;
-    }
-
     protected override void OnOpened(EventArgs e)
     {
         base.OnOpened(e);
 
-        if (_pendingLogin)
+        while (_pendingDialogs.Count > 0)
+            OpenDialog(_pendingDialogs.Dequeue(), null);
+    }
+
+    // ---------------------------------------------------------------- 弹窗
+
+    private void OpenDialog(DialogKind kind, string? title)
+    {
+        // 窗口还没挂到 TopLevel 上时 OverlayLayer 还不存在，开弹窗会抛；等 Opened 再补。
+        if (!IsLoaded)
         {
-            _pendingLogin = false;
-            ShowLoginDialog();
+            _pendingDialogs.Enqueue(kind);
+            return;
         }
 
-        if (_pendingCreate)
+        switch (kind)
         {
-            _pendingCreate = false;
-            ShowCreatePlaylistDialog();
+            case DialogKind.Login:
+                ShowLoginDialog();
+                break;
+            case DialogKind.CreatePlaylist:
+                ShowCreatePlaylistDialog();
+                break;
+            case DialogKind.RenamePlaylist:
+                ShowRenameDialog(title);
+                break;
         }
+    }
 
-        if (_pendingRename)
+    private void CloseDialog(DialogKind kind)
+    {
+        switch (kind)
         {
-            _pendingRename = false;
-            ShowRenameDialog();
+            case DialogKind.Login:
+                CloseDialog(_loginDialog);
+                break;
+            case DialogKind.CreatePlaylist:
+                CloseDialog(_createDialog);
+                break;
+            case DialogKind.RenamePlaylist:
+                CloseDialog(_renameDialog);
+                break;
         }
     }
 
     private void ShowLoginDialog()
     {
-        if (_loginDialog is not null || _vm is not { } vm)
+        if (_loginDialog is not null)
             return;
-
-        // 窗口还没挂到 TopLevel 上时 OverlayLayer 还不存在，开弹窗会抛；等 Opened 再补。
-        if (!IsLoaded)
-        {
-            _pendingLogin = true;
-            return;
-        }
 
         // 统一用 ActionDialog：遮罩、开合动画、Esc 取消、焦点圈都由库里那套负责，
         // 不再自己派生 ContentDialog。
         var dialog = new ActionDialog
         {
-            Content = new LoginDialogView { DataContext = vm },
+            Content = new LoginDialogView { DataContext = DataContext },
             ContentWidth = 428,
 
             // 二维码占 216，加上说明与两行小字，内容按可用高度量会差半行，
@@ -730,26 +754,17 @@ public partial class MainWindow : IzumiWindow
 
             _loginDialog = null;
 
-            // 用户自己关的（右上角 / Esc）：把 ViewModel 的状态收回去，顺带停掉二维码轮询。
-            if (vm.IsLoginOpen)
-                vm.CloseLoginCommand.Execute(null);
+            // 用户自己关的（右上角 / Esc）：让外壳把状态收回去，顺带停掉二维码轮询。
+            AppMessage.Send(new DialogClosedMessage(DialogKind.Login));
         };
 
         _ = dialog.ShowAsync(this);
     }
 
-    private void CloseLoginDialog() => CloseDialog(_loginDialog);
-
     private void ShowCreatePlaylistDialog()
     {
-        if (_createDialog is not null || _vm is not { } vm)
+        if (_createDialog is not null)
             return;
-
-        if (!IsLoaded)
-        {
-            _pendingCreate = true;
-            return;
-        }
 
         var dialog = new ActionDialog
         {
@@ -758,19 +773,22 @@ public partial class MainWindow : IzumiWindow
             PrimaryButtonText = "创建",
             CancelButtonText = "取消",
             DefaultButton = ActionDialogButton.Primary,
-            Content = new CreatePlaylistDialogView { DataContext = vm },
+            Content = new CreatePlaylistDialogView { DataContext = DataContext },
         };
 
         _createDialog = dialog;
 
         // 创建是异步的：用 deferral 把对话框挂住，失败了就不关，错误文案留在框里。
+        // 具体怎么建、错在哪由外壳回填，窗口只决定「关不关」。
         dialog.PrimaryButtonClick += async (_, args) =>
         {
             var deferral = args.GetDeferral();
             try
             {
-                await vm.CreatePlaylistCommand.ExecuteAsync(null);
-                args.Cancel = vm.HasPlaylistError;
+                var submit = new SubmitCreatePlaylistMessage();
+                AppMessage.Send(submit);
+                await submit.Completion;
+                args.Cancel = submit.Error.Length > 0;
             }
             finally
             {
@@ -784,32 +802,25 @@ public partial class MainWindow : IzumiWindow
                 return;
 
             _createDialog = null;
-            if (vm.IsAddPlaylistOpen)
-                vm.IsAddPlaylistOpen = false;
+            AppMessage.Send(new DialogClosedMessage(DialogKind.CreatePlaylist));
         };
 
         _ = dialog.ShowAsync(this);
     }
 
-    private void ShowRenameDialog()
+    private void ShowRenameDialog(string? title)
     {
-        if (_renameDialog is not null || _vm is not { } vm)
+        if (_renameDialog is not null)
             return;
-
-        if (!IsLoaded)
-        {
-            _pendingRename = true;
-            return;
-        }
 
         var dialog = new ActionDialog
         {
-            Title = vm.RenameTitle,
+            Title = title ?? "重命名歌单",
             ContentWidth = 400,
             PrimaryButtonText = "保存",
             CancelButtonText = "取消",
             DefaultButton = ActionDialogButton.Primary,
-            Content = new RenamePlaylistDialogView { DataContext = vm },
+            Content = new RenamePlaylistDialogView { DataContext = DataContext },
         };
 
         _renameDialog = dialog;
@@ -819,8 +830,10 @@ public partial class MainWindow : IzumiWindow
             var deferral = args.GetDeferral();
             try
             {
-                await vm.RenameCommand.ExecuteAsync(null);
-                args.Cancel = vm.HasRenameError;
+                var submit = new SubmitRenamePlaylistMessage();
+                AppMessage.Send(submit);
+                await submit.Completion;
+                args.Cancel = submit.Error.Length > 0;
             }
             finally
             {
@@ -834,8 +847,7 @@ public partial class MainWindow : IzumiWindow
                 return;
 
             _renameDialog = null;
-            if (vm.IsRenameOpen)
-                vm.IsRenameOpen = false;
+            AppMessage.Send(new DialogClosedMessage(DialogKind.RenamePlaylist));
         };
 
         _ = dialog.ShowAsync(this);
@@ -843,7 +855,7 @@ public partial class MainWindow : IzumiWindow
 
     /// <summary>
     /// 关弹窗。全应用只有 ActionDialog 一种对话框（它自带公开的 Hide），
-    /// IsVisible 判一下是为了幂等——ViewModel 和对话框自己都可能触发关闭。
+    /// IsVisible 判一下是为了幂等——外壳和对话框自己都可能触发关闭。
     /// </summary>
     private static void CloseDialog(ActionDialog? dialog)
     {
@@ -851,26 +863,23 @@ public partial class MainWindow : IzumiWindow
             dialog.Hide(ActionDialogResult.None);
     }
 
+    // ---------------------------------------------------------------- 标题栏
+
     private void OnLoginClick(object? sender, RoutedEventArgs e)
-        => _vm?.OpenLoginCommand.Execute(null);
+        => AppMessage.Send(new LoginRequestMessage());
 
     private async void OnLogoutClick(object? sender, RoutedEventArgs e)
     {
-        var dialog = new ActionDialog(){ Title = "你确认要退出登录吗?", PrimaryButtonText = "确定", CancelButtonText = "取消", DefaultButton = ActionDialogButton.Primary };
+        var dialog = new ActionDialog { Title = "你确认要退出登录吗?", PrimaryButtonText = "确定", CancelButtonText = "取消", DefaultButton = ActionDialogButton.Primary };
 
         if (await dialog.ShowAsync(TopLevel.GetTopLevel(this)) == ActionDialogResult.Primary)
-        {
-            _vm?.LogoutCommand.Execute(null);
-        }
+            AppMessage.Send(new LogoutRequestMessage());
     }
-    
 
     private void OnSidebarExpandedChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
         if (e.Property == Sidebar.IsExpandedProperty)
-        {
             UpdateTitleBarMargin();
-        }
     }
 
     private void UpdateTitleBarMargin()
@@ -918,17 +927,21 @@ public partial class MainWindow : IzumiWindow
     ///
     /// NativeMenu 的元素是 Win32 菜单项，不能绑定，只能每次按当前状态重新建一份；
     /// 「播放 / 暂停」的文案、桌面歌词的对勾都是这样来的。
+    /// 状态一律读共享服务，不读 ViewModel。
     /// </summary>
     private void RebuildTrayMenu()
     {
-        if (_tray is null || _vm is not { } vm)
+        if (_tray is null)
             return;
+
+        var playing = PlaybackSnapshot.Current.IsPlaying;
+        var desktopLyrics = AppSettings.Current.DesktopLyricsIsVisible;
 
         var menu = new NativeMenu();
 
-        menu.Add(TrayItem("上一首", () => vm.PrevTrackCommand.Execute(null)));
-        menu.Add(TrayItem(vm.IsPlaying ? "暂停" : "播放", () => vm.TogglePlayCommand.Execute(null)));
-        menu.Add(TrayItem("下一首", () => vm.NextTrackCommand.Execute(null)));
+        menu.Add(TrayItem("上一首", () => AppMessage.Command(PlaybackCommandKind.Previous)));
+        menu.Add(TrayItem(playing ? "暂停" : "播放", () => AppMessage.Command(PlaybackCommandKind.Toggle)));
+        menu.Add(TrayItem("下一首", () => AppMessage.Command(PlaybackCommandKind.Next)));
         menu.Add(new NativeMenuItemSeparator());
 
         menu.Add(TrayItem("显示主界面", ShowMainWindow));
@@ -937,12 +950,11 @@ public partial class MainWindow : IzumiWindow
         // 比一个对勾更少歧义（对勾容易被看成「桌面歌词现在不可用」）。
         var lyrics = new NativeMenuItem
         {
-            // Header = vm.IsDesktopLyricsOpen ? "关闭桌面歌词" : "显示桌面歌词",
             Header = "显示桌面歌词",
             ToggleType = MenuItemToggleType.CheckBox,
-            IsChecked = vm.IsDesktopLyricsOpen,
+            IsChecked = desktopLyrics,
         };
-        lyrics.Click += (_, _) => vm.ToggleDesktopLyricsCommand.Execute(null);
+        lyrics.Click += (_, _) => AppMessage.Send(new ToggleDesktopLyricsMessage());
         menu.Add(lyrics);
 
         menu.Add(new NativeMenuItemSeparator());
@@ -1044,10 +1056,9 @@ public partial class MainWindow : IzumiWindow
     private void OnShutdownRequested(object? sender, ShutdownRequestedEventArgs e)
     {
         _exiting = true;
-        // 系统注销 / 程序级 Shutdown 不经过 Closing 的清理，这里也要停钩子。
-        _vm?.Dispose();
-        _mediaSession?.Dispose();
-        _mediaSession = null;
+
+        // 系统注销 / 程序级 Shutdown 不经过 Closing 的清理，这里也要收一遍。
+        AppMessage.Send(new ShutdownMessage());
         _desktopLyrics?.Close();
         _tray?.Dispose();
         _tray = null;
@@ -1071,15 +1082,10 @@ public partial class MainWindow : IzumiWindow
 
             _desktopLyrics?.Close();
 
-            // 媒体卡要在 VM 之前收：桥接层还订着 VM 的属性变化，顺序反了会读到已释放的会话。
-            // 收进托盘那条分支不能走到这里——窗口藏起来时歌还在放，媒体卡也得留着。
-            _mediaSession?.Dispose();
-            _mediaSession = null;
-
-            // 真退出必须收掉 VM：全局快捷键的钩子线程是前台常驻线程，
+            // 真退出必须收掉外壳：全局快捷键的钩子线程是前台常驻线程，
             // 只关窗口不停它的话，消息循环结束了进程仍在后台（点 ✕ 退不掉）。
-            // Dispose 是幂等的，程序级 ShutdownRequested 和自检还会再调一次。
-            _vm?.Dispose();
+            // 收进托盘那条分支不能走到这里——窗口藏起来时歌还在放。
+            AppMessage.Send(new ShutdownMessage());
             return;
         }
 
@@ -1088,12 +1094,6 @@ public partial class MainWindow : IzumiWindow
         Hide();
     }
 
-    /// <summary>
-    /// 系统媒体卡上点「应用名 / 打开」时把窗口抬出来。
-    ///
-    /// 窗口可能正收在托盘里（Hide 过），所以先 Show 再 Activate；
-    /// 最小化过还要还原一次，否则「显示」出来的是一格任务栏图标。
-    /// </summary>
     /// <summary>
     /// 从外面要求「把窗口抬到前台」。两个来源共用：
     /// 系统媒体卡上的应用名（MPRIS 的 Raise），以及第二次启动被单实例挡下之后转发过来的请求。
@@ -1140,10 +1140,7 @@ public partial class MainWindow : IzumiWindow
     /// </summary>
     private void UpdateDrawerBounds()
     {
-        // var top = TitleBarTemplateSettings.Height;
         var bottom = PlayerBar.Bounds.Height > 0 ? PlayerBar.Bounds.Height : 84;
-
-        // QueueDrawer.Margin = new Thickness(0, top, 0, 0);
         QueueDrawer.Height = Math.Max(0, ClientSize.Height - bottom);
     }
 }

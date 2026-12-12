@@ -4,8 +4,11 @@ using System.Threading.Tasks;
 using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using IzumiMusic.Messaging;
 using IzumiMusic.Services;
 using IzumiMusic.Services.QQMusic;
+using IzumiMusic.Services.Runtime;
+using IzumiMusic.ViewModels.Pages;
 
 namespace IzumiMusic.ViewModels;
 
@@ -67,6 +70,7 @@ public partial class MainViewModel
             AvatarImage = null;
             AvatarInitial = "游";
             _profileTriedUin = "";
+            AccountState.Current.Apply(false, "未登录", "登录后可听会员曲", "", false, "游");
             return;
         }
 
@@ -93,6 +97,9 @@ public partial class MainViewModel
 
         _ = LoadAvatarAsync(s);
         EnsureProfileAsync(s);
+
+        // 页面只认这份共享状态，不读外壳的属性。
+        AccountState.Current.Apply(true, Nickname, AccountSubtitle, MembershipTag, IsVip, AvatarInitial);
     }
 
     /// <summary>
@@ -344,14 +351,13 @@ public partial class MainViewModel
             };
 
             // 登录后这三个地方都该有内容了：歌单先预取，心形索引重建，当前页重拉。
-            foreach (var page in AllPages)
-                page.Invalidate();
+            PageCatalog.Current.InvalidateAll();
 
-            await PlaylistsPage.PrefetchAsync();
+            await PageOf<PlaylistsPageViewModel>().PrefetchAsync();
             await EnsureLikedIndexAsync();
 
-            if (CurrentPage.NeedsLogin)
-                await CurrentPage.LoadAsync(force: true);
+            if (PageCatalog.Current.CurrentPage is { NeedsLogin: true } current)
+                await PageCatalog.Current.ActivateAsync(current.Kind, force: true);
         }
         catch (Exception ex)
         {
@@ -378,6 +384,9 @@ public partial class MainViewModel
     {
         IsLoginOpen = true;
 
+        // 窗口不在 ViewModel 手里：发一条消息，由主窗口去开面板。
+        AppMessage.OpenDialog(DialogKind.Login);
+
         // 打开面板直接出二维码，少一次点击。
         StartQrCommand.Execute(null);
     }
@@ -387,6 +396,9 @@ public partial class MainViewModel
     {
         StopQr();
         IsLoginOpen = false;
+
+        // 自检脚本会把状态改回来，窗口那边也要跟着收起来。
+        AppMessage.CloseDialog(DialogKind.Login);
     }
 
     [RelayCommand]
@@ -397,17 +409,15 @@ public partial class MainViewModel
         ApplyAccount();
 
         IsLoginOpen = false;
-        Playlists.Clear();
-        PlaylistsPage.SetSelected(null);
-        _likedMids.Clear();
+        PlaylistCatalog.Current.Clear();
+        LikedCatalog.Current.Clear();
         RefreshLikedFlags();
 
-        foreach (var page in AllPages)
-            page.Invalidate();
+        PageCatalog.Current.InvalidateAll();
 
         SaySuccess("已退出登录，回到匿名试听");
 
-        if (CurrentPage.NeedsLogin)
-            await CurrentPage.LoadAsync(force: true);
+        if (PageCatalog.Current.CurrentPage is { NeedsLogin: true } current)
+            await PageCatalog.Current.ActivateAsync(current.Kind, force: true);
     }
 }

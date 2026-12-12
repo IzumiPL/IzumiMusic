@@ -255,8 +255,8 @@
                   VerticalAlignment="Center"
                   Width="36" />
                 <Image
-                  IsVisible="{Binding Shell.DailyPage.HasHeroCover}"
-                  Source="{Binding Shell.DailyPage.HeroCover}"
+                  IsVisible="{Binding HasHeroCover}"
+                  Source="{Binding HeroCover}"
                   Stretch="UniformToFill" />
               </Panel>
             </Border>
