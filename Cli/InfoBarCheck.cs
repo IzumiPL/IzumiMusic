@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using IzumiMusic.Messaging;
 using IzumiMusic.Services;
 using IzumiMusic.Services.QQMusic;
 using IzumiMusic.ViewModels;
@@ -149,14 +150,34 @@ public static class InfoBarCheck
             return 7;
         }
 
-        // ---- ViewModel 的 Say* 也直接走同一台 manager（不再经过服务的包装方法）
-        await Dispatcher.UIThread.InvokeAsync(() => vm.SaySuccess("来自 SaySuccess"));
+        // ---- 页面里直接写 InfoBarService 的那条路，等级 / 标题要对得上
+        await Dispatcher.UIThread.InvokeAsync(() => InfoBarService.Success("来自页面"));
         await Task.Delay(250);
-        var success = (await BarsAsync(window)).LastOrDefault(b => Text(b) == "来自 SaySuccess");
+        var success = (await BarsAsync(window)).LastOrDefault(b => Text(b) == "来自页面");
         if (success?.Severity != InfoBarSeverity.Success || success.Title != "成功")
         {
-            Console.WriteLine($"SaySuccess 没按两段式弹出成功条：{Describe(success)}。");
+            Console.WriteLine($"InfoBarService.Success 没按两段式弹出成功条：{Describe(success)}。");
             return 8;
+        }
+
+        // ---- 警告等级（页面报「先登录」这类）也得是「警告」标题
+        await Dispatcher.UIThread.InvokeAsync(() => InfoBarService.Warn("来自页面·警告"));
+        await Task.Delay(250);
+        var warn = (await BarsAsync(window)).LastOrDefault(b => Text(b) == "来自页面·警告");
+        if (warn?.Severity != InfoBarSeverity.Warning || warn.Title != "警告")
+        {
+            Console.WriteLine($"InfoBarService.Warn 没弹成「警告」条：{Describe(warn)}。");
+            return 9;
+        }
+
+        // ---- 后台线程调也不能炸（接口回调里弹条是常态）：服务会自己切回 UI 线程
+        await Task.Run(() => InfoBarService.Info("来自后台线程"));
+        await Task.Delay(500);
+        var posted = (await BarsAsync(window)).LastOrDefault(b => Text(b) == "来自后台线程");
+        if (posted is null || posted.Title != "提示")
+        {
+            Console.WriteLine($"后台线程弹条没落到 UI 线程：{Describe(posted)}。");
+            return 10;
         }
 
         Console.WriteLine("提示条行为通过（播放不打扰、换内容建新条且不改旧条、错误条独立、title + content 两段式）。");

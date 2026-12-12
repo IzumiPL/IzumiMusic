@@ -162,7 +162,7 @@ public static class PlaybackCheck
         await Task.Delay(1200);
 
         var resumed = vm.PositionMilliseconds;
-        Console.WriteLine($"开播后：{vm.PositionText}（{resumed:F0}ms），在放={vm.IsPlaying}，状态 {vm.Status}");
+        Console.WriteLine($"开播后：{vm.PositionText}（{resumed:F0}ms），在放={vm.IsPlaying}");
 
         if (!vm.IsPlaying)
         {

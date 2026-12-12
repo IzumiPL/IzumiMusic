@@ -1,12 +1,19 @@
 using System;
 using System.Linq;
 using Avalonia;
+#if DEBUG
 using IzumiMusic.Cli;
+#endif
 
 namespace IzumiMusic;
 
 sealed class Program
 {
+    // 下面这一整块「自检 / 截图 / 接口探针」的开关只在 Debug 里存在。
+    // Release 与发布包连参数解析都不做（见 <see cref="Main"/>），
+    // 用户拿到的就是一个干净的播放器：没有任何能绕过单实例闸门、
+    // 能改本机配置、能往账号里写歌单的隐藏入口。
+#if DEBUG
     /// <summary>--shot 指定的输出路径；非空时启动后渲染一帧再退出。</summary>
     public static string? ShotPath { get; private set; }
 
@@ -154,6 +161,7 @@ sealed class Program
 
     /// <summary>--singlecheck 时验证单实例闸门与桌面条目自动安装，不截图。</summary>
     public static bool SingleCheckMode { get; private set; }
+#endif
 
     /// <summary>主窗口。App 建好窗口后挂到这里：单实例收到「又启动了一次」时靠它把窗口抬出来。</summary>
     public static Views.MainWindow? MainWindow { get; set; }
@@ -161,6 +169,7 @@ sealed class Program
     /// <summary>主实例的闸门。退出时 Dispose，把 socket 文件清掉。</summary>
     public static Services.SingleInstance? SingleInstance { get; private set; }
 
+#if DEBUG
     /// <summary>
     /// 这一轮是不是自检 / 截图模式。
     ///
@@ -179,12 +188,25 @@ sealed class Program
         LyricsPositionCheckMode || QueueCheckMode || SkipCheckMode || MemoryCheckMode ||
         EditCheckMode || CoverCheckMode || DeleteCheckMode || RadioCheckMode || CacheCheckMode ||
         NotifyCheckMode || SingleCheckMode || SettingsCheckMode || PlaybackCheckMode || LikeCheckMode;
+#else
+    /// <summary>
+    /// 发布版没有自检模式：恒假。
+    /// 保留这两个属性是为了让 ViewModel 里的判断不用到处写 <c>#if DEBUG</c>
+    /// （它们只影响「要不要存播放现场 / 要不要跳过单实例」这类内部行为）。
+    /// </summary>
+    public static bool AnySelfCheck => false;
+
+    public static bool PlaybackCheckMode => false;
+#endif
 
 
     // Avalonia 初始化前不能碰任何 Avalonia/第三方 API，所以自检分支放在最前面。
     [STAThread]
     public static int Main(string[] args)
     {
+#if DEBUG
+        // 下面这些命令行入口只在 Debug 版里存在：自检、截图、接口探针、账号工具。
+        // 它们能绕过单实例闸门、能改本机配置、能往账号里写歌单，发布包里不该有。
         if (args.Contains("--selftest"))
         {
             var query = args.SkipWhile(a => a != "--selftest").Skip(1).FirstOrDefault() ?? "周杰伦";
@@ -254,9 +276,12 @@ sealed class Program
                         ?? "周杰伦";
             return AccountCli.TryVip(query);
         }
+#endif
 
         // --shot 是给 Avalonia 之外用的，先摘出去，剩下的原样传给框架。
+#if DEBUG
         var passthrough = new System.Collections.Generic.List<string>(args.Length);
+
         for (var i = 0; i < args.Length; i++)
         {
             if (args[i] == "--play")
@@ -554,6 +579,10 @@ sealed class Program
             ShotPath = values.ElementAtOrDefault(0) ?? "shot.png";
             ShotQuery = values.ElementAtOrDefault(1);
         }
+#else
+        // 发布版没有 --play / --shot / 各种 check：参数原样交给 Avalonia。
+        var passthrough = new System.Collections.Generic.List<string>(args);
+#endif
 
         // ---------------------------------------------------------------- 单实例
         // 点桌面图标、点系统媒体卡上的应用名，桌面都会再执行一次 Exec。

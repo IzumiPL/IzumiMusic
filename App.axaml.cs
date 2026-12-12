@@ -5,7 +5,9 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Styling;
 using Avalonia.Threading;
+#if DEBUG
 using IzumiMusic.Cli;
+#endif
 using IzumiMusic.Services;
 using IzumiMusic.Utils;
 using IzumiMusic.ViewModels;
@@ -74,6 +76,9 @@ public partial class App : Application
             // 主实例退出时把单实例 socket 清掉，下次启动不用先撞一次陈旧文件。
             desktop.Exit += (_, _) => Program.SingleInstance?.Dispose();
 
+            // 自检 / 截图分支只在 Debug 里编进来；发布包里这段连同 Cli/ 整个目录都不存在，
+            // 窗口起来就是普通启动（参数里那些开关也没人解析）。
+#if DEBUG
             if (Program.ScrollCheckMode)
                 AttachScrollCheck(window, vm, desktop);
             else if (Program.StepCheckMode)
@@ -141,11 +146,13 @@ public partial class App : Application
                     vm.OpenLoginCommand.Execute(null);
                 };
             }
+#endif
         }
 
         base.OnFrameworkInitializationCompleted();
     }
 
+#if DEBUG
     /// <summary>--scrollcheck 模式：验证切页后能滚回正在播放的那一行，顺带量虚拟化。</summary>
     private static void AttachScrollCheck(MainWindow window, MainViewModel vm,
         IClassicDesktopStyleApplicationLifetime desktop)
@@ -870,4 +877,5 @@ public partial class App : Application
             }
         };
     }
+#endif
 }

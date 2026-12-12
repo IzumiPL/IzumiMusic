@@ -122,7 +122,7 @@ public static class NotifyCheck
         await Task.Delay(1500);
 
         Console.WriteLine($"播放器状态：CurrentTrack={vm.CurrentTrack?.Title ?? "(空)"}，" +
-                          $"IsPlaying={vm.IsPlaying}，Status={vm.Status}");
+                          $"IsPlaying={vm.IsPlaying}");
 
         var metadata = await GetProperty(bus, "Metadata");
         if (!metadata.Contains(start.Title, StringComparison.Ordinal))

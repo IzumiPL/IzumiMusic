@@ -6,18 +6,6 @@ using IzumiMusic.Views;
 
 namespace IzumiMusic.Messaging;
 
-/// <summary>
-/// 提示条的等级。ViewModel 只声明「这是一条什么性质的消息」，
-/// 具体弹成什么颜色 / 图标由外壳决定。
-/// </summary>
-public enum StatusLevel
-{
-    Info,
-    Success,
-    Warning,
-    Error,
-}
-
 /// <summary>由 View 开的三种弹窗。ViewModel 只说「要开哪个」，不碰窗口。</summary>
 public enum DialogKind
 {
@@ -77,6 +65,7 @@ public sealed class PageActivatedMessage(MusicPage page, bool force)
     /// <summary>这一页的加载任务。没有页面认领时保持已完成。</summary>
     public System.Threading.Tasks.Task Completion { get; set; } = System.Threading.Tasks.Task.CompletedTask;
 }
+
 
 /// <summary>标题栏搜索框提交。</summary>
 public sealed record SearchRequestMessage(string Query);
@@ -237,14 +226,6 @@ public sealed record LoginRequestMessage;
 /// <summary>要退出登录（由 View 确认之后才发出）。</summary>
 public sealed record LogoutRequestMessage;
 
-// ==================================================================== 提示 / 状态
-
-/// <summary>
-/// 写状态并（可选）弹提示条。ViewModel 不再直接调 <c>InfoBarService</c>，
-/// 由外壳统一决定呈现方式。
-/// </summary>
-public sealed record StatusMessage(string Text, StatusLevel Level = StatusLevel.Info, bool InfoBar = false);
-
 // ==================================================================== View 才有资格做的事
 
 /// <summary>请求开 / 关一个弹窗。</summary>
@@ -305,17 +286,10 @@ public sealed class TrackMenuRequestMessage(TrackRow row)
 }
 
 /// <summary>右键菜单里的一项。动作由枚举表达，View 不认识任何 ViewModel 类型。</summary>
-public sealed record TrackMenuCommand(
-    string Header,
-    TrackMenuAction Action,
-    bool IsDanger = false,
-    PlaylistRow? Playlist = null);
+public sealed record TrackMenuCommand(string Header, TrackMenuAction Action, bool IsDanger = false, PlaylistRow? Playlist = null);
 
 /// <summary>用户点了右键菜单里的某一项。</summary>
-public sealed record TrackMenuInvokedMessage(
-    TrackMenuAction Action,
-    TrackRow Row,
-    PlaylistRow? Playlist = null);
+public sealed record TrackMenuInvokedMessage(TrackMenuAction Action, TrackRow Row, PlaylistRow? Playlist = null);
 
 /// <summary>新建歌单时选好的封面（视图解码完之后交回 ViewModel）。</summary>
 public sealed record NewPlaylistCoverMessage(Bitmap Bitmap, string Path);

@@ -81,10 +81,8 @@ public static class RadioCheck
                 return Fail("续播入口没有返回 Task");
             await task;
 
-            // 续播会真的去取播放地址，给它一点时间落定。
-            for (var i = 0; i < 40 && vm.Status.Contains("取播放地址", StringComparison.Ordinal); i++)
-                await Task.Delay(200);
-
+            // continueMethod 自己要等一批补完才返回，await 之后队列已经是新的；
+            // 起播是它内部 fire-and-forget 的，这里只看队列，不再等状态文案。
             var now = queue.Count;
             Console.WriteLine(
                 $"第 {round} 轮：队列 {count} → {now} 首（+{now - count}），正在放「{vm.NowPlayingTitle}」，电台模式 {vm.IsRadioMode}");
