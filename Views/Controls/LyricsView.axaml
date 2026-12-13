@@ -236,6 +236,7 @@
         <Border.Styles>
           <Style Selector="ToolTip">
             <Setter Property="Foreground" Value="{DynamicResource TooltipForeground}" />
+            <Setter Property="FontWeight" Value="Normal"></Setter>
           </Style>
         </Border.Styles>
         <Border.Resources>

@@ -35,10 +35,9 @@ WindowStartupLocation="Manual">
     <Border.ContextMenu>
       <ui:IzumiContextMenu>
         <MenuItem Click="OnCloseClick" Header="关闭桌面歌词" />
-        <MenuItem ToggleType="CheckBox" IsChecked="False"
-                  Header="锁定"
+        <MenuItem 
+                  Header="锁定(右键播放栏显示歌词按钮解锁)"
                   Click="OnLockClicked"
-                  IsEnabled="False"
                   ></MenuItem>
       </ui:IzumiContextMenu>
     </Border.ContextMenu>

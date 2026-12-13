@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
@@ -182,5 +183,14 @@ public partial class PlayerBar : UserControl
         _maskIcon.Opacity = 0;
         _mask.IsVisible = false;
         _maskIcon.IsVisible = false;
+    }
+
+    private void OnUnlockDesktopLyrics(object? sender, PointerPressedEventArgs e)
+    {
+        if (e.Properties.IsRightButtonPressed)
+        {
+            AppMessage.Send(new UnlockDesktopLyricsMessage());
+            Console.WriteLine("Unlock Desktop Lyrics");
+        }
     }
 }

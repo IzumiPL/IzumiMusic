@@ -1,5 +1,4 @@
 using System;
-using System.Linq;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
@@ -7,6 +6,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using IzumiMusic.Services;
 using IzumiMusic.Messaging;
+using IzumiMusic.Platform.Windows;
 
 namespace IzumiMusic.Views;
 
@@ -48,7 +48,7 @@ public partial class DesktopLyricsWindow : Window
             UpdateDesktopLyricsPosition();
         }
     }
-    
+
     /// <summary>最后一次已知的窗口位置。关窗时落盘用，拖动过程中只在内存里更新。</summary>
     private PixelPoint? _lastPosition;
 
@@ -59,6 +59,7 @@ public partial class DesktopLyricsWindow : Window
         // BeginMoveDrag 期间平台会连着挪窗口，PositionChanged 会来很多次；
         // 这里只记坐标，不写文件，等关窗时一次性存。
         PositionChanged += (_, _) => _lastPosition = Position;
+        AppMessage.Handle<UnlockDesktopLyricsMessage>(this, _ => WindowExtensions.SetClickThrough(this, false));
     }
 
     protected override void OnLoaded(RoutedEventArgs e)
@@ -170,9 +171,6 @@ public partial class DesktopLyricsWindow : Window
 
     private void OnLockClicked(object? sender, RoutedEventArgs e)
     {
-        if (sender != null && sender is MenuItem item)
-        {
-            _lockMoved = item.IsChecked;
-        }
+        WindowExtensions.SetClickThrough(this, true);
     }
 }

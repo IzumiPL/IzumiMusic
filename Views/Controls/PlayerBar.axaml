@@ -406,9 +406,15 @@ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
       Command="{Binding ToggleDesktopLyricsCommand}"
       Content="词"
       FontWeight="Bold"
+      PointerPressed="OnUnlockDesktopLyrics"
       Foreground="{DynamicResource ForegroundSecondaryBrush}"
       Margin="6,0,0,0"
-      ToolTip.Tip="桌面歌词(Ctrl+Shift+Alt+L)">
+      ToolTip.Tip="桌面歌词(Ctrl+Shift+Alt+L) [右键解锁桌面歌词]">
+      <Button.Styles>
+        <Style Selector="ToolTip">
+          <Setter Property="FontWeight" Value="Normal"></Setter>
+        </Style>
+      </Button.Styles>
       </Button>
 
       <ui:ToolButton

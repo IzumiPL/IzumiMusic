@@ -304,3 +304,5 @@ public sealed record ClearNewPlaylistCoverMessage;
 /// 发一条消息把行号与总数交给歌词控件，它就不必去读 ViewModel 的集合。
 /// </summary>
 public sealed record LyricsLineChangedMessage(int Index, int Count);
+
+public sealed record UnlockDesktopLyricsMessage;
