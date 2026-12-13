@@ -325,39 +325,23 @@ public partial class MainViewModel
     private async Task CompleteQrLoginAsync(string code, QrProvider provider)
     {
         var previous = QQMusicClient.Account;
+        AccountSession session;
+        AccountInfo? info;
+
+        // try 只包 "换票 + 会员查询" 这一段: 这里失败才是真没登进去.
+        // 后面拉歌单 / 建心形索引是登录后的补数据, 断网失败顶多这一屏空着,
+        // 不该把已经生效的凭证退回匿名.
         try
         {
-            var session = provider == QrProvider.Qq
+            session = provider == QrProvider.Qq
                 ? await QQMusicClient.LoginByQqCodeAsync(code)
                 : await QQMusicClient.LoginByWeChatCodeAsync(code);
 
             // 先只写内存，等会员查询成功才落盘：换票失败不至于把能用的凭证覆盖掉。
             QQMusicClient.SetAccount(session, persist: false);
-            var info = await QQMusicClient.QueryAccountAsync();
+            info = await QQMusicClient.QueryAccountAsync();
             session.Membership = info?.Membership ?? "unknown";
             QQMusicClient.SetAccount(session);
-
-            ApplyAccount();
-            IsLoginOpen = false;
-            // 换票回包里带了昵称，提示条就别再报 QQ 号了。
-            var who = session.Nickname.Length > 0 ? session.Nickname : session.Uin;
-            Console.WriteLine($"[扫码登录] 成功：{who}（{session.Uin} / {session.Membership}）");
-            InfoBarService.Success(info?.Membership switch
-            {
-                "super" => $"已登录 {who}：超级会员，会员曲与无损都能播",
-                "green" => $"已登录 {who}：绿钻，会员曲可播",
-                "free" => $"已登录 {who}：普通用户，会员曲仍无权限",
-                _ => $"已登录 {who}：会员状态未知，试着播一首看看",
-            });
-
-            // 登录后这三个地方都该有内容了：歌单先预取，心形索引重建，当前页重拉。
-            PageCatalog.Current.InvalidateAll();
-
-            await PageOf<PlaylistsPageViewModel>().PrefetchAsync();
-            await EnsureLikedIndexAsync();
-
-            if (PageCatalog.Current.CurrentPage is { NeedsLogin: true } current)
-                await PageCatalog.Current.ActivateAsync(current.Kind, force: true);
         }
         catch (Exception ex)
         {
@@ -368,6 +352,43 @@ public partial class MainViewModel
             // 界面上已经显示了，但 stdout 也留一份：--login-panel 模式下这是唯一的排查线索。
             Console.WriteLine($"[扫码登录] 失败：{ex.Message}");
             QrNeedsRefresh = true;
+            return;
+        }
+
+        ApplyAccount();
+        QrStatusText = "登录成功";
+
+        // 登录窗是个真弹窗(MainWindow 里那层 ActionDialog), 不是绑在 IsLoginOpen 上的面板.
+        // 只把 IsLoginOpen 置 false 谁也不会去关它: 窗口那边只认 DialogCloseRequestMessage,
+        // 所以必须走 CloseLogin: 停轮询 + 复位状态 + 让窗口收摊.
+        // 这一步要放在下面那串预取之前, 否则弹窗得等歌单拉完才消失.
+        CloseLogin();
+
+        // 换票回包里带了昵称，提示条就别再报 QQ 号了。
+        var who = session.Nickname.Length > 0 ? session.Nickname : session.Uin;
+        Console.WriteLine($"[扫码登录] 成功：{who}（{session.Uin} / {session.Membership}）");
+        InfoBarService.Success(info?.Membership switch
+        {
+            "super" => $"已登录 {who}：超级会员，会员曲与无损都能播",
+            "green" => $"已登录 {who}：绿钻，会员曲可播",
+            "free" => $"已登录 {who}：普通用户，会员曲仍无权限",
+            _ => $"已登录 {who}：会员状态未知，试着播一首看看",
+        });
+
+        // 登录后这三个地方都该有内容了：歌单先预取，心形索引重建，当前页重拉。
+        try
+        {
+            PageCatalog.Current.InvalidateAll();
+
+            await PageOf<PlaylistsPageViewModel>().PrefetchAsync();
+            await EnsureLikedIndexAsync();
+
+            if (PageCatalog.Current.CurrentPage is { NeedsLogin: true } current)
+                await PageCatalog.Current.ActivateAsync(current.Kind, force: true);
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[扫码登录] 已登录，但登录后的数据预取失败：{ex.Message}");
         }
     }
 
