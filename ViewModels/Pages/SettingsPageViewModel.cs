@@ -895,6 +895,9 @@ public sealed partial class SettingsPageViewModel : PageViewModel
     [ObservableProperty] 
     public partial bool IsFullScreenButtonVisible { get; set; } = false;
 
+    [ObservableProperty]
+    public partial Vector OffSet { get; set; }
+
     partial void OnIsFullScreenButtonVisibleChanged(bool value)
     {
         AppMessage.Send(new FullScreenButtonMessage(value));

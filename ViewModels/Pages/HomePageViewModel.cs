@@ -5,7 +5,9 @@ using System.Collections.Specialized;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Avalonia;
 using Avalonia.Media.Imaging;
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using IzumiMusic.Messaging;
 using IzumiMusic.Models;
@@ -180,6 +182,9 @@ public sealed partial class HomePageViewModel : PageViewModel
     // ---------------------------------------------------------------- 我的歌单模块
 
     public bool HasPlaylists => IsLoggedIn && Playlists.Count > 0;
+
+    [ObservableProperty]
+    public partial Vector OffSet { get; set; }
 
     private void OnPlaylistsChanged(object? sender, NotifyCollectionChangedEventArgs e)
         => OnPropertyChanged(nameof(HasPlaylists));
