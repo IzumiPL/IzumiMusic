@@ -16,6 +16,10 @@ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
   不用给这里加一套「明暗变体」的属性。
   -->
 
+  <UserControl.KeyBindings>
+    <KeyBinding Gesture="Ctrl+L" Command="{Binding ToggleQueueCommand}"></KeyBinding>
+  </UserControl.KeyBindings>
+
   <Grid ColumnDefinitions="*, *, *" Margin="18,0,18,0">
 
     <!--  左：封面（歌词页入口）+ 歌名 / 歌手 + 收藏  -->
@@ -410,17 +414,17 @@ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
       Foreground="{DynamicResource ForegroundSecondaryBrush}"
       Margin="6,0,0,0"
       ToolTip.Tip="桌面歌词(Ctrl+Shift+Alt+L) [右键解锁桌面歌词]">
-      <Button.Styles>
-        <Style Selector="ToolTip">
-          <Setter Property="FontWeight" Value="Normal"></Setter>
-        </Style>
-      </Button.Styles>
+        <Button.Styles>
+          <Style Selector="ToolTip">
+            <Setter Property="FontWeight" Value="Normal"></Setter>
+          </Style>
+        </Button.Styles>
       </Button>
 
       <ui:ToolButton
       Classes="transparent"
       Command="{Binding ToggleQueueCommand}"
-      Content="{x:Static ui:IzumiIcon.TaskList}"
+      Content="{x:Static ui:IzumiIcon.PlayList}"
       Foreground="{DynamicResource ForegroundSecondaryBrush}"
       Height="16"
       Margin="6,0,0,0"

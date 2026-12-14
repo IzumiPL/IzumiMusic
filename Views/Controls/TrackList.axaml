@@ -23,14 +23,15 @@
     行高固定 48 + 上下各 1px 间距，正好对上 MainViewModel.TrackRowStride，
     视图用它算「滚到正在播放那一行」的偏移，不需要等容器实测。
   -->
-  <Border Classes="card" ClipToBounds="True">
+  <!-- <Border Classes="card" ClipToBounds="True"> -->
     <Grid RowDefinitions="Auto,*">
 
-      <Border
-        Background="{DynamicResource SurfaceMutedBrush}"
-        CornerRadius="12,12,0,0"
-        Grid.Row="0">
+      <!-- <Border -->
+        <!-- Background="{DynamicResource SurfaceMutedBrush}" -->
+        <!-- CornerRadius="12,12,0,0" -->
+        <!-- Grid.Row="0"> -->
         <Grid
+          Grid.Row="0"
           ColumnDefinitions="32,46,*,190,170,34,34,56"
           Margin="14,8,14,8">
           <TextBlock
@@ -65,7 +66,7 @@
             Text="时长"
             VerticalAlignment="Center" />
         </Grid>
-      </Border>
+      <!-- </Border> -->
 
       <ui:SmoothScrollViewer
         Grid.Row="1"
@@ -100,13 +101,13 @@
                   Margin="8,0,6,0">
 
                   <!--  当前行左边那道强调色，比整行变底色更容易扫到  -->
-                  <Border
+                  <!-- <Border
                     Background="{DynamicResource PrimaryBrush}"
                     CornerRadius="2"
                     HorizontalAlignment="Left"
                     IsVisible="{Binding IsCurrent}"
-                    Margin="-8,12,0,12"
-                    Width="3" />
+                    Margin="-8,12,0,12" -->
+                    <!-- Width="3" /> -->
 
                   <!--
                     序号位置：平时是数字，悬停换成播放键，正在播放的行换成三根律动条
@@ -163,6 +164,7 @@
                     Grid.Column="2"
                     Margin="0,0,10,0"
                     Text="{Binding Title}"
+                    Classes.primary="{Binding IsCurrent}"
                     TextTrimming="CharacterEllipsis"
                     VerticalAlignment="Center" />
 
@@ -299,5 +301,5 @@
           HorizontalAlignment="Center" />
       </StackPanel>
     </Grid>
-  </Border>
+  <!-- </Border> -->
 </UserControl>

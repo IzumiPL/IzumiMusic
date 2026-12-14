@@ -13,6 +13,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using IzumiMusic.Messaging;
 using IzumiMusic.Models;
+using IzumiMusic.Services;
 using IzumiMusic.Services.Runtime;
 using IzumiUI.Controls;
 using IzumiUI.Styling;
@@ -190,6 +191,8 @@ public partial class PlayerBar : UserControl
         if (e.Properties.IsRightButtonPressed)
         {
             AppMessage.Send(new UnlockDesktopLyricsMessage());
+            AppSettings.Current.DesktopLyricsIsLock = false;
+            AppSettings.Current.Save();
             Console.WriteLine("Unlock Desktop Lyrics");
         }
     }

@@ -525,4 +525,8 @@
       </Animation>
     </Style.Animations>
   </Style>
+
+  <Style Selector="TextBlock.primary">
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryBrush}"></Setter>
+  </Style>
 </Styles>
