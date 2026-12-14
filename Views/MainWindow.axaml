@@ -97,13 +97,13 @@ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
       <Button Theme="{StaticResource CaptionButton}"
               Grid.Column="2"
+              Name="ShowPlayIslandButton"
               Classes.inactive="{Binding !$parent[ui:IzumiWindow].IsActive}"        Margin="0 -3, 2, 0"
               HorizontalAlignment="Right"
               ToolTip.Tip="显示播放岛(隐藏当前窗口)"
               Content="{x:Static ui:IzumiIcon.Link}"
               Click="OnShowPlayIslandClicked"
               >
-
       </Button>
     </Grid>
   </ui:IzumiWindow.TitleBarContent>

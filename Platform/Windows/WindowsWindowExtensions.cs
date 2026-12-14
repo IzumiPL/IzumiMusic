@@ -19,7 +19,7 @@ public static class WindowExtensions
     /// <summary>
     /// 设置窗口鼠标穿透
     /// </summary>
-    public static void SetClickThrough(this Window window, bool enabled)
+    public static void SetClickThrough(Window window, bool enabled)
     {
         if (!OperatingSystem.IsWindows())
             return;

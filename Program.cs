@@ -231,19 +231,20 @@ sealed class Program
                 : Services.QQMusic.QrProvider.WeChat;
 
             return QrLoginCli.RunAsync(provider, openImage: !args.Contains("--qr-no-open"))
-                             .GetAwaiter().GetResult();
+                .GetAwaiter().GetResult();
         }
 
         // --code 用来离线验证换票接口：给个假码也该得到「码无效」，而不是参数错误。
         if (args.Contains("--code"))
         {
             var code = args.SkipWhile(a => a != "--code").Skip(1)
-                           .FirstOrDefault(a => !a.StartsWith("--", StringComparison.Ordinal));
+                .FirstOrDefault(a => !a.StartsWith("--", StringComparison.Ordinal));
             if (string.IsNullOrWhiteSpace(code))
             {
                 Console.WriteLine("用法：dotnet run -- --code <授权码>");
                 return 2;
             }
+
             return AccountCli.ExchangeCode(code);
         }
 
@@ -264,12 +265,13 @@ sealed class Program
         if (args.Contains("--dellist"))
         {
             var raw = args.SkipWhile(a => a != "--dellist").Skip(1)
-                          .FirstOrDefault(a => !a.StartsWith("--", StringComparison.Ordinal));
+                .FirstOrDefault(a => !a.StartsWith("--", StringComparison.Ordinal));
             if (!long.TryParse(raw, out var tid) || tid <= 0)
             {
                 Console.WriteLine("用法：dotnet run -- --dellist <歌单编号>");
                 return 2;
             }
+
             return AccountCli.DeletePlaylist(tid);
         }
 
@@ -305,6 +307,7 @@ sealed class Program
                         ? Services.QQMusic.QrProvider.Qq
                         : Services.QQMusic.QrProvider.WeChat;
                 }
+
                 continue;
             }
 
@@ -396,6 +399,7 @@ sealed class Program
                     HoverRow = n;
                     i++;
                 }
+
                 continue;
             }
 
@@ -631,5 +635,14 @@ sealed class Program
 #if DEBUG
             .WithDeveloperTools()
 #endif
+            .With(new Win32PlatformOptions
+            {
+                CompositionMode =
+                [
+                    Win32CompositionMode.WinUIComposition
+                ],
+
+                WinUICompositionBackdropCornerRadius = 42f
+            })
             .LogToTrace();
 }

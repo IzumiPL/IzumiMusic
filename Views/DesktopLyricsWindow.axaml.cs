@@ -7,6 +7,7 @@ using Avalonia.Interactivity;
 using IzumiMusic.Services;
 using IzumiMusic.Messaging;
 using IzumiMusic.Platform.Windows;
+using IzumiMusic.Platform.Linux;
 
 namespace IzumiMusic.Views;
 
@@ -59,7 +60,17 @@ public partial class DesktopLyricsWindow : Window
         // BeginMoveDrag 期间平台会连着挪窗口，PositionChanged 会来很多次；
         // 这里只记坐标，不写文件，等关窗时一次性存。
         PositionChanged += (_, _) => _lastPosition = Position;
-        AppMessage.Handle<UnlockDesktopLyricsMessage>(this, _ => WindowExtensions.SetClickThrough(this, false));
+        AppMessage.Handle<UnlockDesktopLyricsMessage>(this, _ =>
+        {
+            if (OperatingSystem.IsLinux())
+            {
+                LinuxWindowExtensions.SetClickThrough(this, false);
+            }
+            else if (OperatingSystem.IsWindows())
+            {
+                WindowExtensions.SetClickThrough(this, false);
+            }
+        });
     }
 
     protected override void OnLoaded(RoutedEventArgs e)
@@ -72,6 +83,7 @@ public partial class DesktopLyricsWindow : Window
     {
         base.Show();
         WindowExtensions.SetClickThrough(this, AppSettings.Current.DesktopLyricsIsLock);
+        LinuxWindowExtensions.SetClickThrough(this, AppSettings.Current.DesktopLyricsIsLock);
     }
 
     protected override void OnClosed(EventArgs e)
@@ -178,6 +190,7 @@ public partial class DesktopLyricsWindow : Window
     private void OnLockClicked(object? sender, RoutedEventArgs e)
     {
         WindowExtensions.SetClickThrough(this, true);
+        LinuxWindowExtensions.SetClickThrough(this, true);
         AppSettings.Current.DesktopLyricsIsLock = true;
         AppSettings.Current.Save();
     }
