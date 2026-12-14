@@ -1,12 +1,12 @@
 using System;
-using System.Linq;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using IzumiMusic.Services;
-using IzumiMusic.ViewModels;
+using IzumiMusic.Messaging;
+using IzumiMusic.Platform.Windows;
 
 namespace IzumiMusic.Views;
 
@@ -48,7 +48,7 @@ public partial class DesktopLyricsWindow : Window
             UpdateDesktopLyricsPosition();
         }
     }
-    
+
     /// <summary>最后一次已知的窗口位置。关窗时落盘用，拖动过程中只在内存里更新。</summary>
     private PixelPoint? _lastPosition;
 
@@ -59,12 +59,19 @@ public partial class DesktopLyricsWindow : Window
         // BeginMoveDrag 期间平台会连着挪窗口，PositionChanged 会来很多次；
         // 这里只记坐标，不写文件，等关窗时一次性存。
         PositionChanged += (_, _) => _lastPosition = Position;
+        AppMessage.Handle<UnlockDesktopLyricsMessage>(this, _ => WindowExtensions.SetClickThrough(this, false));
     }
 
     protected override void OnLoaded(RoutedEventArgs e)
     {
         base.OnLoaded(e);
-        RestorePosition();
+        UpdateDesktopLyricsPosition();
+    }
+
+    public override void Show()
+    {
+        base.Show();
+        WindowExtensions.SetClickThrough(this, AppSettings.Current.DesktopLyricsIsLock);
     }
 
     protected override void OnClosed(EventArgs e)
@@ -134,66 +141,6 @@ public partial class DesktopLyricsWindow : Window
             $"Scale: {scale}");
     }
 
-    /// <summary>落在当前屏幕工作区顶部居中</summary>
-    public void PlaceTopCenter()
-    {
-        var screen = Screens.ScreenFromWindow(this) ?? Screens.Primary;
-        if (screen is null)
-            return;
-
-        var width = Bounds.Width;
-        var height = Bounds.Height;
-        if (width <= 0 || height <= 0)
-            return;
-
-        var area = screen.WorkingArea;
-        var scale = screen.Scaling > 0 ? screen.Scaling : 1;
-        var widthPx = (int)Math.Ceiling(width * scale);
-        // var heightPx = (int)Math.Ceiling(height * scale);
-        // var gap = (int)(28 * scale);
-        
-        
-        Position = new PixelPoint(area.X + (area.Width - widthPx) / 2, (int)(height / 1.5));
-        Console.WriteLine($"X: {Position.X}, Y: {Position.Y}, Width: {Bounds.Width}, Height: {Bounds.Height}");
-    }
-
-    /// <summary>
-    /// 回到上次关窗时所在的位置。首次使用、或换显示器 / 改分辨率后旧坐标已经
-    /// 不在任何屏幕里，才退回底部居中——否则窗口会跑到看不见的地方找不回来。
-    /// </summary>
-    public void RestorePosition()
-    {
-        UpdateDesktopLyricsPosition();
-        return;
-        var settings = AppSettings.Current;
-        if (settings.DesktopLyricsX is int x && settings.DesktopLyricsY is int y
-                                             && IsOnAnyScreen(new PixelPoint(x, y)))
-        {
-            Position = new PixelPoint(x, y);
-            _lastPosition = Position;
-            return;
-        }
-
-        PlaceTopCenter();
-        if (Bounds.Width > 0 && Bounds.Height > 0)
-            _lastPosition = Position;
-    }
-
-    private bool IsOnAnyScreen(PixelPoint point)
-    {
-        foreach (var screen in Screens.All)
-        {
-            var area = screen.Bounds;
-            // 只认左上角在屏内、且右下还留得下窗口一部分的坐标。
-            if (point.X >= area.X && point.Y >= area.Y
-                                  && point.X < area.X + area.Width - 80
-                                  && point.Y < area.Y + area.Height - 40)
-                return true;
-        }
-
-        return false;
-    }
-
     /// <summary>
     /// 按住面板任意位置拖窗口。
     /// 透明窗口没有系统标题栏，系统不会自己处理拖动，必须显式发起。
@@ -211,10 +158,9 @@ public partial class DesktopLyricsWindow : Window
 
     private void OnCloseClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is MainViewModel vm)
-            vm.IsDesktopLyricsOpen = false;
-        else
-            Close();
+        // 窗口只管关自己；开关状态由外壳收到消息之后收回去。
+        AppMessage.Send(new DesktopLyricsClosedMessage());
+        Close();
     }
 
     private async void OnLyricChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
@@ -231,9 +177,8 @@ public partial class DesktopLyricsWindow : Window
 
     private void OnLockClicked(object? sender, RoutedEventArgs e)
     {
-        if (sender != null && sender is MenuItem item)
-        {
-            _lockMoved = item.IsChecked;
-        }
+        WindowExtensions.SetClickThrough(this, true);
+        AppSettings.Current.DesktopLyricsIsLock = true;
+        AppSettings.Current.Save();
     }
 }

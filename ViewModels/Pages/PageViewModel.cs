@@ -1,14 +1,14 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
-using System.ComponentModel;
 using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using IzumiMusic.Messaging;
 using IzumiMusic.Models;
 using IzumiMusic.Services;
-using IzumiMusic.Services.QQMusic;
+using IzumiMusic.Services.Runtime;
 using IzumiMusic.Utils;
 
 namespace IzumiMusic.ViewModels.Pages;
@@ -16,10 +16,16 @@ namespace IzumiMusic.ViewModels.Pages;
 /// <summary>
 /// 一个页面的 ViewModel。
 ///
-/// 页面自己持有它那一份曲目列表和状态文案，切页时互不干扰；
-/// 播放、收藏、账号这些跨页面的东西都通过 <see cref="Shell"/> 走，
-/// 页面不直接碰播放器，也不自己发请求改别人的列表。
+/// **它不认识外壳，也不认识别的页面。** 页面之间以前靠 <c>Shell.SwitchToAsync</c>、
+/// <c>Shell.DailyPage</c> 这类调用互相抓住，改一个构造函数要动半个工程；
+/// 现在只剩两条通道：
+/// <list type="bullet">
+/// <item>要别人做事 → 发 <see cref="AppMessage"/> 的消息；</item>
+/// <item>要读全局状态 → 读 <see cref="AccountState"/> / <see cref="LikedCatalog"/> /
+/// <see cref="PlaylistCatalog"/> / <see cref="PlaybackSnapshot"/> 这几个共享服务。</item>
+/// </list>
 ///
+/// 页面自己持有它那一份曲目列表与加载状态，切页时互不干扰。
 /// 切页动画由 <c>StackContent</c> 负责，它只认「Content 换了个对象」，
 /// 所以页面对象创建一次就够了，<see cref="LoadAsync"/> 里带缓存。
 /// </summary>
@@ -32,15 +38,65 @@ public abstract partial class PageViewModel : ObservableObject
 
     private bool _loaded;
 
-    protected PageViewModel(MainViewModel shell)
+    protected PageViewModel()
     {
-        Shell = shell;
-
         Tracks.CollectionChanged += (_, _) => OnPropertyChanged(nameof(IsEmptyVisible));
-        Shell.PropertyChanged += OnShellPropertyChanged;
-    }
 
-    public MainViewModel Shell { get; }
+        // 页面实例是单例，跟着进程一起活，所以这几条订阅不需要反注册。
+        AccountState.Current.Changed += (_, _) => OnAccountChanged();
+        LikedCatalog.Current.Changed += (_, e) => OnLikedChanged(e);
+        PlaybackSnapshot.Current.Changed += (_, _) => OnPlaybackChanged();
+
+        // 取消收藏 / 从歌单移除之后，只有真正显示这一行的页面把它摘掉。
+        AppMessage.Handle<DropTrackRowMessage>(this, message =>
+        {
+            if (!Tracks.Remove(message.Row))
+                return;
+
+            Renumber();
+            OnPropertyChanged(nameof(IsEmptyVisible));
+        });
+
+        // 切页由外壳发消息，页面自己认领：只有 Kind 对得上的那一页才去加载。
+        AppMessage.Handle<PageActivatedMessage>(this, message =>
+        {
+            if (Kind != message.Page)
+                return;
+
+            // 记下「最近一次被切到」，闲置释放按它判断这一页还能不能留着数据。
+            _lastActiveUtc = DateTime.UtcNow;
+
+            message.Completion = LoadAsync(message.Force);
+        });
+
+        // 曲目表滚到底会喊一声，带着它正在显示的那份集合；
+        // 只有集合是自己的那一页才翻页（别的页面正显示着它自己的列表，不关这里的事）。
+        AppMessage.Handle<LoadMoreTracksMessage>(this, message =>
+        {
+            if (!ReferenceEquals(message.Source, Tracks))
+                return;
+
+            // 该不该翻由命令自己判断（没下一页 / 正在翻 / 正在整体加载都会直接返回）。
+            if (LoadMoreCommand.CanExecute(null))
+                LoadMoreCommand.Execute(null);
+        });
+
+        PlayCommand = new AsyncRelayCommand<TrackRow?>(row =>
+        {
+            AppMessage.Play(row);
+            return Task.CompletedTask;
+        });
+        ToggleLikeCommand = new AsyncRelayCommand<TrackRow?>(row =>
+        {
+            if (row is not null)
+                AppMessage.ToggleLike(row);
+            return Task.CompletedTask;
+        });
+        OpenLoginCommand = new RelayCommand(() => AppMessage.Send(new LoginRequestMessage()));
+        RefreshCommand = new RelayCommand(() => _ = LoadAsync(force: true));
+        PlayAllCommand = new RelayCommand(() => AppMessage.PlayList(Tracks));
+        ShufflePlayCommand = new RelayCommand(() => AppMessage.Command(PlaybackCommandKind.ShufflePlay));
+    }
 
     // ---------------------------------------------------------------- 页面身份
 
@@ -69,7 +125,7 @@ public abstract partial class PageViewModel : ObservableObject
     /// <summary>
     /// 页面状态文案：列表在拉什么、加载到几首。
     /// 界面上只剩加载遮罩那句说明在用它（页头不再有状态胶囊），
-    /// 操作结果走 <see cref="InfoBarService"/> 弹提示条。
+    /// 操作结果走提示条。
     /// </summary>
     [ObservableProperty]
     public partial string Status { get; set; } = "";
@@ -81,7 +137,7 @@ public abstract partial class PageViewModel : ObservableObject
     protected void FailStatus(string text)
     {
         Status = text;
-        InfoBarService.InfoBarManager.Error("错误", text, duration: 5200);
+        InfoBarService.Error(text);
     }
 
     [ObservableProperty]
@@ -91,7 +147,9 @@ public abstract partial class PageViewModel : ObservableObject
     [ObservableProperty]
     public partial string EmptyText { get; set; } = "这里还没有内容，点右上角「刷新」再试一次";
 
-    public bool IsGateVisible => NeedsLogin && !Shell.IsLoggedIn;
+    public bool IsLoggedIn => AccountState.Current.IsLoggedIn;
+
+    public bool IsGateVisible => NeedsLogin && !IsLoggedIn;
 
     /// <summary>
     /// 空状态要不要显示。默认按曲目表判断；首页这种「一屏卡片、没有曲目表」的页面会改写它。
@@ -100,19 +158,28 @@ public abstract partial class PageViewModel : ObservableObject
 
     public virtual string GateText => "登录后读取你在 QQ 音乐里的内容";
 
-    // ---------------------------------------------------------------- 转发给外壳
+    // ---------------------------------------------------------------- 页面自己就能做的动作
 
-    public IAsyncRelayCommand<TrackRow?> PlayCommand => Shell.PlayCommand;
+    /// <summary>播放一行（双击、行首播放键）。真正的播放由外壳收到消息之后执行。</summary>
+    public IAsyncRelayCommand<TrackRow?> PlayCommand { get; }
 
-    public IAsyncRelayCommand<TrackRow?> ToggleLikeCommand => Shell.ToggleLikeCommand;
+    public IAsyncRelayCommand<TrackRow?> ToggleLikeCommand { get; }
 
-    public IRelayCommand OpenLoginCommand => Shell.OpenLoginCommand;
+    public IRelayCommand OpenLoginCommand { get; }
 
-    public IRelayCommand RefreshCommand => Shell.RefreshCommand;
+    public IRelayCommand RefreshCommand { get; }
 
-    public ObservableCollection<PlaylistRow> Playlists => Shell.Playlists;
+    /// <summary>页头的「播放全部」：把这一页的列表整份交给外壳。</summary>
+    public IRelayCommand PlayAllCommand { get; }
 
-    public bool IsLoggedIn => Shell.IsLoggedIn;
+    /// <summary>页头的「随机播放」：打乱的是外壳的播放队列，不是界面上的顺序。</summary>
+    public IRelayCommand ShufflePlayCommand { get; }
+
+    /// <summary>账号卡副标题（登录方式）。页面自己读共享状态，不经过外壳。</summary>
+    public string AccountSubtitle => AccountState.Current.Subtitle;
+
+    /// <summary>「我的歌单」那一份共享缓存。页面只读。</summary>
+    public ObservableCollection<PlaylistRow> Playlists => PlaylistCatalog.Current.Items;
 
     // ---------------------------------------------------------------- 加载
 
@@ -125,6 +192,55 @@ public abstract partial class PageViewModel : ObservableObject
     protected bool Loaded => _loaded;
 
     protected void MarkLoaded() => _loaded = true;
+
+    // ---------------------------------------------------------------- 闲置释放
+
+    /// <summary>最后一次被切到的时间（UTC）。</summary>
+    private DateTime _lastActiveUtc = DateTime.UtcNow;
+
+    /// <summary>
+    /// 多久没被切到过了。当前页一律算 0：用户正看着它，里面的图和数据都在用。
+    /// </summary>
+    public TimeSpan InactiveFor =>
+        ReferenceEquals(PageCatalog.Current.CurrentPage, this)
+            ? TimeSpan.Zero
+            : DateTime.UtcNow - _lastActiveUtc;
+
+    /// <summary>
+    /// 这一页手上有没有值得放掉的东西。派生页面有卡片、大图的要一起算进来，
+    /// 否则「曲目表是空的」会被当成「已经释放过」，卡片里的封面就一直留着。
+    /// </summary>
+    protected virtual bool HasCachedData => _loaded || Tracks.Count > 0;
+
+    /// <summary>
+    /// 闲置太久就把这一页的数据放掉：曲目行（连同封面）、派生页面自己的卡片，
+    /// 并把「已加载」作废——下次切回来走正常加载路径重新取。
+    ///
+    /// 只在当前不显示的页面上调用（<see cref="PageCatalog.TrimIdlePages"/> 保证），
+    /// 所以不会有「列表在用户眼前突然变空」的情况。
+    /// </summary>
+    public bool ReleaseIdleData(TimeSpan idle)
+    {
+        if (idle <= TimeSpan.Zero || InactiveFor < idle || !HasCachedData)
+            return false;
+
+        // 还在路上的加载 / 封面下载先停掉，否则刚放完又有一批行被塞回来。
+        _loadCts?.Cancel();
+        ClearTracks();
+
+        ReleasePageData();
+        Invalidate();
+        Status = "";
+
+        // 放完之后重置计时：免得同一份「已经空了的页面」每轮扫描都被判一次。
+        _lastActiveUtc = DateTime.UtcNow;
+        return true;
+    }
+
+    /// <summary>派生页面在这里放自己的卡片 / 大图（曲目行由基类统一清）。</summary>
+    protected virtual void ReleasePageData()
+    {
+    }
 
     /// <summary>
     /// 统一的「取列表 → 换列表 → 报状态」。失败也走同一条路：
@@ -184,9 +300,9 @@ public abstract partial class PageViewModel : ObservableObject
 
         var i = 0;
         foreach (var track in tracks)
-            Tracks.Add(new TrackRow(++i, track, cts.Token) { IsLiked = Shell.IsLiked(track.Mid) });
+            Tracks.Add(new TrackRow(++i, track, cts.Token) { IsLiked = LikedCatalog.Current.IsLiked(track.Mid) });
 
-        Shell.MarkNowPlaying();
+        MarkNowPlayingLocal();
         OnTracksFilled();
 
         // 整份列表换掉之后, 上一页那几百行连同封面一起成了垃圾, 让回收器收一趟。
@@ -250,8 +366,9 @@ public abstract partial class PageViewModel : ObservableObject
         var token = _coverCts?.Token ?? CancellationToken.None;
         var i = Tracks.Count;
         foreach (var track in tracks)
-            Tracks.Add(new TrackRow(++i, track, token) { IsLiked = Shell.IsLiked(track.Mid) });
+            Tracks.Add(new TrackRow(++i, track, token) { IsLiked = LikedCatalog.Current.IsLiked(track.Mid) });
 
+        MarkNowPlayingLocal();
         OnTracksAppended();
     }
 
@@ -272,8 +389,6 @@ public abstract partial class PageViewModel : ObservableObject
     {
         _coverCts?.Cancel();
         Tracks.Clear();
-        if (ReferenceEquals(Shell.CurrentPage, this))
-            Shell.Selected = null;
     }
 
     /// <summary>需要登录的页面：清空列表并写一句「为什么是空的」。</summary>
@@ -290,13 +405,55 @@ public abstract partial class PageViewModel : ObservableObject
             Tracks[i].Index = i + 1;
     }
 
-    protected virtual void OnShellPropertyChanged(object? sender, PropertyChangedEventArgs e)
-    {
-        if (e.PropertyName != nameof(MainViewModel.IsLoggedIn))
-            return;
+    // ---------------------------------------------------------------- 全局状态变化
 
+    /// <summary>
+    /// 按播放快照重新标记本页的行。
+    ///
+    /// 只扫自己这一份列表：以前是外壳遍历所有页面去写，页面换个排版就得改外壳，
+    /// 现在谁的行谁自己管，外壳只负责发一条「变了」的信号。
+    /// </summary>
+    protected void MarkNowPlayingLocal()
+    {
+        var snapshot = PlaybackSnapshot.Current;
+        var key = snapshot.NowPlayingKey;
+
+        foreach (var row in Tracks)
+        {
+            var isCurrent = key.Length > 0 && row.Track.Key == key;
+            row.IsCurrent = isCurrent;
+            row.IsPlayingNow = isCurrent && snapshot.IsPlaying;
+        }
+    }
+
+    /// <summary>账号变了。基类只管登录门禁那几个属性，页面自己的派生属性在重写里补。</summary>
+    protected virtual void OnAccountChanged()
+    {
         OnPropertyChanged(nameof(IsLoggedIn));
         OnPropertyChanged(nameof(IsGateVisible));
         OnPropertyChanged(nameof(IsEmptyVisible));
+        OnPropertyChanged(nameof(AccountSubtitle));
+    }
+
+    /// <summary>某一首的收藏状态变了：只改显示它的行，不动列表本身。</summary>
+    protected virtual void OnLikedChanged(LikedChangedEventArgs e)
+    {
+        var snapshot = PlaybackSnapshot.Current;
+
+        foreach (var row in Tracks)
+        {
+            if (e.Mid.Length == 0 || row.Track.Mid == e.Mid)
+                row.IsLiked = LikedCatalog.Current.IsLiked(row.Track.Mid);
+        }
+
+        // 整份索引换掉时，正在播的那一行也要跟着走一遍。
+        if (e.Mid.Length == 0 && snapshot.Track is { } current)
+            current.IsLiked = LikedCatalog.Current.IsLiked(current.Track.Mid);
+    }
+
+    /// <summary>播放状态变了：重标当前行。电台卡片这类页面在自己的重写里补派生属性。</summary>
+    protected virtual void OnPlaybackChanged()
+    {
+        MarkNowPlayingLocal();
     }
 }

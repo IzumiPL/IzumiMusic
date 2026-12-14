@@ -5,7 +5,8 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Styling;
 using Avalonia.Threading;
-using IzumiMusic.Cli;
+#if DEBUG
+#endif
 using IzumiMusic.Services;
 using IzumiMusic.Utils;
 using IzumiMusic.ViewModels;
@@ -15,19 +16,38 @@ namespace IzumiMusic;
 
 public partial class App : Application
 {
-    private readonly DispatcherTimer _memoryDispatcherTimer = new DispatcherTimer() { Interval = TimeSpan.FromSeconds(120) };
+    // 30 秒一轮维护：先把闲置的封面 / 页面数据放掉，再决定要不要把内存还给系统。
+    // 扫描本身只是遍历两个字典，比一轮 GC 便宜得多，所以频率可以比回收高。
+    private readonly DispatcherTimer _maintenanceTimer = new() { Interval = TimeSpan.FromSeconds(30) };
+
+    private int _maintenanceTicks;
 
     public override void Initialize()
     {
         AvaloniaXamlLoader.Load(this);
 
-        InitializeMemoryTimer();        
+        InitializeMaintenanceTimer();
     }
 
-    private void InitializeMemoryTimer()
+    private void InitializeMaintenanceTimer()
     {
-        _memoryDispatcherTimer.Tick += (_, _) => MemoryTrim.Request();
-        _memoryDispatcherTimer.Start();
+        _maintenanceTimer.Tick += OnMaintenance;
+        _maintenanceTimer.Start();
+    }
+
+    private void OnMaintenance(object? sender, EventArgs e)
+    {
+        var released = IdleRelease.Sweep();
+
+        // 真放掉了东西才值得再收一趟（GC 最贵）；什么都没有时不打扰。
+        // 另外每 4 轮（2 分钟）无条件收一次，维持原来「隔一阵回收一次」的节奏。
+        _maintenanceTicks++;
+
+        if (released || _maintenanceTicks % 4 == 0)
+        {
+            MemoryTrim.Request();
+            Console.WriteLine($"Release Memory: {DateTime.UtcNow.ToString("HH:mm:ss")}");
+        }   
     }
 
     public override void OnFrameworkInitializationCompleted()
@@ -35,8 +55,12 @@ public partial class App : Application
         // 设置里的主题优先；截图回归时用 IZUMI_THEME=light/dark 覆盖，免得改配置再改回来。
         AppSettings.Load();
 
-        var forced = Environment.GetEnvironmentVariable("IZUMI_THEME")?.ToLowerInvariant();
-        RequestedThemeVariant = (forced ?? AppSettings.Current.Theme) switch
+        // 配置里存的是下拉的取值（"System" / "Light" / "Dark"，首字母大写），
+        // 比较前必须统一小写——只给环境变量做规范化会让 "Dark" 掉进 default 分支，
+        // 表现就是「设置页明明选着深色，界面却是浅色」。
+        var themeText = (Environment.GetEnvironmentVariable("IZUMI_THEME") ?? AppSettings.Current.Theme ?? "")
+            .Trim().ToLowerInvariant();
+        RequestedThemeVariant = themeText switch
         {
             "light" => ThemeVariant.Light,
             "dark" => ThemeVariant.Dark,
@@ -67,9 +91,21 @@ public partial class App : Application
             desktop.MainWindow = window;
             Program.MainWindow = window;
 
+            // 播放岛归主窗口管(见 MainWindow.Island): 主窗口显示时浮上来, 关闭时一起收.
+            // 它和主窗口共用同一份 DataContext, 不必另养一套状态.
+#if DEBUG
+            // 截图要在 Show 之前把 Opened 处理器挂上(Show 会同步触发 Opened),
+            // 所以这里先把实例要出来; 真正的 Show 仍由主窗口的 OnOpened 做.
+            if (Program.ShotIsland && Program.ShotPath is { } islandShotPath)
+                AttachIslandShot(window.Island, vm, desktop, islandShotPath);
+#endif
+
             // 主实例退出时把单实例 socket 清掉，下次启动不用先撞一次陈旧文件。
             desktop.Exit += (_, _) => Program.SingleInstance?.Dispose();
 
+            // 自检 / 截图分支只在 Debug 里编进来；发布包里这段连同 Cli/ 整个目录都不存在，
+            // 窗口起来就是普通启动（参数里那些开关也没人解析）。
+#if DEBUG
             if (Program.ScrollCheckMode)
                 AttachScrollCheck(window, vm, desktop);
             else if (Program.StepCheckMode)
@@ -86,6 +122,8 @@ public partial class App : Application
                 AttachGradientCheck(window, vm, desktop);
             else if (Program.CloseCheckMode)
                 AttachCloseCheck(window, vm, desktop);
+            else if (Program.SettingsCheckMode)
+                AttachSettingsCheck(window, vm);
             else if (Program.ExitCheckMode)
                 AttachExitCheck(window, vm, desktop);
             else if (Program.HomeCheckMode)
@@ -116,11 +154,15 @@ public partial class App : Application
                 AttachVolumeCheck(window, vm, desktop);
             else if (Program.LocalCheckMode)
                 AttachLocalCheck(window, vm, desktop);
+            else if (Program.PlaybackCheckMode)
+                AttachPlaybackCheck(window, vm, desktop);
+            else if (Program.LikeCheckMode)
+                AttachLikeCheck(window, vm, desktop);
             else if (Program.StressMode)
                 AttachStress(window, vm, desktop);
             else if (Program.RowMenuMode)
                 AttachRowMenu(window, vm, desktop);
-            else if (Program.ShotPath is { } shotPath)
+            else if (Program.ShotPath is { } shotPath && !Program.ShotIsland)
                 AttachShot(window, vm, desktop, shotPath);
             else if (Program.ShotLoginPanel)
             {
@@ -131,11 +173,13 @@ public partial class App : Application
                     vm.OpenLoginCommand.Execute(null);
                 };
             }
+#endif
         }
 
         base.OnFrameworkInitializationCompleted();
     }
 
+#if DEBUG
     /// <summary>--scrollcheck 模式：验证切页后能滚回正在播放的那一行，顺带量虚拟化。</summary>
     private static void AttachScrollCheck(MainWindow window, MainViewModel vm,
         IClassicDesktopStyleApplicationLifetime desktop)
@@ -152,7 +196,7 @@ public partial class App : Application
             try
             {
                 await Task.Delay(600);
-                var code = await ScrollCheck.RunAsync(window, vm);
+                var code = await Cli.ScrollCheck.RunAsync(window, vm);
                 vm.Dispose();
                 desktop.Shutdown(code);
             }
@@ -274,6 +318,57 @@ public partial class App : Application
             catch (Exception ex)
             {
                 Console.WriteLine($"本地目录检查异常：{ex}");
+                desktop.Shutdown(4);
+            }
+        };
+    }
+
+    /// <summary>--playbackcheck 模式：验证「退出存现场、下次接着听」的整条链。</summary>
+    private static void AttachPlaybackCheck(MainWindow window, MainViewModel vm,
+        IClassicDesktopStyleApplicationLifetime desktop)
+    {
+        _ = Task.Run(async () =>
+        {
+            await Task.Delay(TimeSpan.FromSeconds(120));
+            Console.WriteLine("播放现场检查超时，强制退出。");
+            Environment.Exit(3);
+        });
+
+        window.Opened += async (_, _) =>
+        {
+            try
+            {
+                await Task.Delay(600);
+                var code = await Cli.PlaybackCheck.RunAsync(window, vm);
+                vm.Dispose();
+                Console.Out.Flush();
+                Environment.Exit(code);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"播放现场检查异常：{ex}");
+                Environment.Exit(4);
+            }
+        };
+    }
+
+    /// <summary>--likecheck 模式：播放条的心跟不跟共享索引、「添加到」判重索引好不好使。</summary>
+    private static void AttachLikeCheck(MainWindow window, MainViewModel vm,
+        IClassicDesktopStyleApplicationLifetime desktop)
+    {
+        window.Opened += (_, _) =>
+        {
+            try
+            {
+                // 只动 ViewModel 和共享状态，不等窗口画完；给一点时间让启动那几步（恢复现场）先跑完。
+                var code = Cli.LikeCheck.Run(vm);
+                vm.Dispose();
+                Console.Out.Flush();
+                Environment.Exit(code);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"喜欢 / 判重检查异常：{ex}");
                 desktop.Shutdown(4);
             }
         };
@@ -640,6 +735,34 @@ public partial class App : Application
         };
     }
 
+    /// <summary>--settingscheck 模式：验证设置页显示值 / 落盘值 / 生效值是同一条线。</summary>
+    private static void AttachSettingsCheck(MainWindow window, MainViewModel vm)
+    {
+        _ = Task.Run(async () =>
+        {
+            await Task.Delay(TimeSpan.FromSeconds(30));
+            Console.WriteLine("设置检查超时，强制退出。");
+            Environment.Exit(3);
+        });
+
+        window.Opened += async (_, _) =>
+        {
+            try
+            {
+                await Task.Delay(600);
+                var code = await Cli.SettingsCheck.RunAsync(vm);
+                vm.Dispose();
+                Console.Out.Flush();
+                Environment.Exit(code);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"设置检查异常：{ex}");
+                Environment.Exit(4);
+            }
+        };
+    }
+
     /// <summary>--volumecheck 模式：验证音量 int 0–100、Slider 绑定与 0..1 换算。</summary>
     private static void AttachVolumeCheck(MainWindow window, MainViewModel vm,
         IClassicDesktopStyleApplicationLifetime desktop)
@@ -738,7 +861,7 @@ public partial class App : Application
             try
             {
                 await Task.Delay(600); // 等窗口和列表布局就绪
-                var code = await PlaybackStress.RunAsync(vm, Program.StressQuery ?? "城南花已开");
+                var code = await Cli.PlaybackStress.RunAsync(vm, Program.StressQuery ?? "城南花已开");
                 vm.Dispose();
                 desktop.Shutdown(code);
             }
@@ -757,28 +880,88 @@ public partial class App : Application
     private static void AttachShot(MainWindow window, MainViewModel vm,
         IClassicDesktopStyleApplicationLifetime desktop, string shotPath)
     {
+        // 拍完就撤闹钟: 否则渲染其实成功了, 日志还会多一句"超时", 看着像失败
+        // (这条和 AttachIslandShot 一样, 别再各写一份无条件的).
+        var watchdog = new System.Threading.CancellationTokenSource();
+
         _ = Task.Run(async () =>
         {
-            await Task.Delay(TimeSpan.FromSeconds(45));
-            Console.WriteLine("渲染超时，强制退出。");
-            Environment.Exit(3);
+            try
+            {
+                await Task.Delay(TimeSpan.FromSeconds(45), watchdog.Token);
+                Console.WriteLine("渲染超时，强制退出。");
+                Environment.Exit(3);
+            }
+            catch (TaskCanceledException)
+            {
+                // 正常走完了.
+            }
         });
 
         window.Opened += async (_, _) =>
         {
             try
             {
-                await UiShot.CaptureAsync(window, vm, shotPath, Program.ShotQuery,
+                await Cli.UiShot.CaptureAsync(window, vm, shotPath, Program.ShotQuery,
                     Program.ShotPlay, Program.ShotLoginPanel, Program.ShotLoginProvider,
                     Program.ShotPage, Program.HoverRow);
 
-                desktop.Shutdown(0);
+                desktop.Shutdown();
             }
             catch (Exception ex)
             {
                 Console.WriteLine($"渲染失败：{ex}");
                 desktop.Shutdown(1);
             }
+            finally
+            {
+                watchdog.Cancel();
+            }
         };
     }
+
+    /// <summary>
+    /// --shot --island 模式: 渲染播放岛.
+    ///
+    /// 播放岛是第二个窗口, 不走 MainWindow 的截图函数: 那边会顺手切页面 / 摊抽屉,
+    /// 对一个 55 高的胶囊来说全是多余动作.
+    /// </summary>
+    private static void AttachIslandShot(PlayIslandWindow island, MainViewModel vm,
+        IClassicDesktopStyleApplicationLifetime desktop, string shotPath)
+    {
+        // 抓图要联网(榜单 + 起播), 慢的时候一两分钟都有; 但拍完就得把闹钟撤掉,
+        // 否则日志里会多一句"超时", 看着像失败.
+        var watchdog = new System.Threading.CancellationTokenSource();
+
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await Task.Delay(TimeSpan.FromSeconds(180), watchdog.Token);
+                Console.WriteLine("播放岛渲染超时, 强制退出.");
+                Environment.Exit(3);
+            }
+            catch (TaskCanceledException)
+            {
+                // 正常走完了.
+            }
+        });
+
+        island.Opened += async (_, _) =>
+        {
+            try
+            {
+                await Cli.UiShot.CaptureIslandAsync(island, vm, shotPath);
+                watchdog.Cancel();
+                desktop.Shutdown();
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"播放岛渲染失败：{ex}");
+                watchdog.Cancel();
+                desktop.Shutdown(1);
+            }
+        };
+    }
+#endif
 }

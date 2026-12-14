@@ -7,6 +7,7 @@ using Avalonia.Media.Imaging;
 using Avalonia.VisualTree;
 using IzumiMusic.Models;
 using IzumiMusic.ViewModels;
+using IzumiMusic.Views;
 using IzumiMusic.Views.Controls;
 
 namespace IzumiMusic.Cli;
@@ -47,6 +48,32 @@ public static class RowMenuCheck
         var menu = list.BuildRowMenu(row);
         Dump(menu.Items, "  ");
         Console.WriteLine($"  MinWidth={menu.MinWidth} MaxWidth={menu.MaxWidth}");
+
+        // 歌单只许待在「添加到」的二级菜单里。平铺到一级是最早的样子：
+        // 账号里几十张歌单时菜单会被顶到屏幕外面，一级也全是歌单名，看不出在加什么。
+        var addTo = menu.Items.OfType<MenuItem>().FirstOrDefault(item => HeaderText(item) == "添加到");
+        if (addTo is null)
+        {
+            Console.WriteLine("一级菜单里没有「添加到」入口。");
+            menu.Close();
+            return 7;
+        }
+
+        if (addTo.Items.Count == 0)
+        {
+            Console.WriteLine("「添加到」下面一个歌单项都没有（未登录时也应该有一条提示项）。");
+            menu.Close();
+            return 8;
+        }
+
+        Console.WriteLine($"  「添加到」二级菜单 {addTo.Items.Count} 项");
+
+        if (menu.Items.OfType<MenuItem>().Any(item => HeaderText(item).StartsWith("添加到歌单", StringComparison.Ordinal)))
+        {
+            Console.WriteLine("歌单又平铺到一级菜单里了，应该收进「添加到」。");
+            menu.Close();
+            return 9;
+        }
 
         // 真开一次量尺寸。打开的是列表本身而不是某一行，只为量尺寸，不点任何一项。
         menu.Open(list);
@@ -133,6 +160,40 @@ public static class RowMenuCheck
 
         menu.Close();
         Console.WriteLine("右键菜单检查通过。");
+
+        // 播放岛是独立窗口, 曲目表那套菜单(挂在主窗口的可视树里)借用不了,
+        // 它自己搭一份: 添加到我喜欢 / 添加到(二级歌单) / 从播放列表移除.
+        // 这里只验结构, 不点任何一项 - 点下去会动账号里的真实数据.
+        var island = new PlayIslandWindow() { DataContext = vm };
+        var sample = vm.QueueItems.FirstOrDefault() ?? vm.Tracks[0];
+        var islandMenu = island.BuildQueueRowMenu(vm, sample);
+        Console.WriteLine($"\n播放岛队列行菜单（「{sample.Title}」）：");
+        Dump(islandMenu.Items, "  ");
+
+        var islandTop = islandMenu.Items.OfType<MenuItem>().ToList();
+
+        if (!islandTop.Any(item => HeaderText(item) is "添加到我喜欢" or "从「我喜欢」移除"))
+        {
+            Console.WriteLine("播放岛右键里没有「添加到我喜欢」。");
+            return 12;
+        }
+
+        var islandAddTo = islandTop.FirstOrDefault(item => HeaderText(item) == "添加到");
+        if (islandAddTo is null || islandAddTo.Items.Count == 0)
+        {
+            Console.WriteLine("播放岛右键里没有可用的「添加到」二级菜单。");
+            return 13;
+        }
+
+        Console.WriteLine($"  「添加到」二级菜单 {islandAddTo.Items.Count} 项");
+
+        if (!islandTop.Any(item => HeaderText(item) == "从播放列表移除"))
+        {
+            Console.WriteLine("播放岛右键里没有「从播放列表移除」。");
+            return 14;
+        }
+
+        Console.WriteLine("播放岛队列行菜单检查通过。");
 
         // 歌单页：那里应该多一条「从…移除」。
         await vm.ShowPageAsync(MusicPage.Playlists);

@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Interactivity;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -185,15 +186,26 @@ public static class UiShot
 
         // IZUMI_SHOT_FOCUS=<分组标题>：把那张卡滚到眼前。
         // 设置页一屏放不下，下半截（缓存、账号、关于）不滚就截不到。
+        // 先找整张分组卡（GroupHeaderCard），没有再找组内那一行（GroupHeaderCardItem）——
+        // 「缓存目录」这种只有一行的小分组，光按组名是找不到的（组本身不带标题）。
         if (Environment.GetEnvironmentVariable("IZUMI_SHOT_FOCUS") is { Length: > 0 } focus)
         {
             await Dispatcher.UIThread.InvokeAsync(() =>
             {
-                var card = window.GetVisualDescendants()
-                    .OfType<IzumiUI.Controls.GroupHeaderCard>()
-                    .FirstOrDefault(c => c.Header is string header && header.Contains(focus));
+                var candidates = window.GetVisualDescendants()
+                    .OfType<IzumiUI.Controls.SettingCard>()
+                    .Where(card => card.Header is string header && header.Contains(focus))
+                    .ToList();
 
-                card?.BringIntoView();
+                if (candidates.Count == 0)
+                    return;
+
+                // 组内那一行的范围比整组小，滚过去之后标题正好在视口上方，别用整组把一行推到顶。
+                var target = candidates.Count == 1
+                    ? candidates[0]
+                    : candidates.OrderBy(card => card.Bounds.Height).First();
+
+                target.BringIntoView();
             });
             await Task.Delay(600);
         }
@@ -417,6 +429,120 @@ public static class UiShot
 
         Console.WriteLine($"已渲染 {Path.GetFullPath(path)}（{window.Bounds.Width:F0}x{window.Bounds.Height:F0}）");
         Console.WriteLine($"列表行数 {vm.Tracks.Count}，状态：{vm.Status}");
+    }
+
+    /// <summary>
+    /// 播放岛截图: 先往队列里放几首(榜单第一首开播), 再点一下队列键展开, 最后渲染这个窗口.
+    ///
+    /// 点的是真按钮(走 XAML 里的 Click), 所以"展开 / 收起"这套逻辑本身也在验证范围里,
+    /// 而不是直接把窗口高度写成一个数字了事.
+    /// </summary>
+    public static async Task CaptureIslandAsync(Window island, MainViewModel vm, string path)
+    {
+        for (var i = 0; i < 160 && vm.IsBusy; i++)
+            await Task.Delay(120);
+
+        // 首页没有曲目表, 换榜单: 匿名也能取到, 队列才填得满.
+        try
+        {
+            await vm.ShowPageAsync(MusicPage.Toplist);
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"榜单加载失败（截图继续）：{ex.Message}");
+        }
+
+        var row = vm.Tracks.FirstOrDefault(r => !r.NeedsVip) ?? vm.Tracks.FirstOrDefault();
+        if (row is not null)
+        {
+            Console.WriteLine($"自动播放：{row.Title} — {row.Artist}");
+            try
+            {
+                await vm.PlayCommand.ExecuteAsync(row);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"播放失败（截图继续）：{ex.Message}");
+            }
+
+            for (var i = 0; i < 60 && vm.QueueItems.Count == 0; i++)
+                await Task.Delay(100);
+        }
+        else
+        {
+            Console.WriteLine("没取到曲目，播放岛会是空队列。");
+        }
+
+        // 标题位显示的是歌词, 不是歌名: 等第一句真的唱出来再拍.
+        // 拍早了拍到的是"没歌词时回落成歌名"的那一版, 看不出这一项.
+        for (var i = 0; i < 80 && !vm.HasCurrentLyric; i++)
+            await Task.Delay(100);
+
+        Console.WriteLine($"队列 {vm.QueueItems.Count} 首，歌名「{vm.NowPlayingTitle}」，" +
+                          $"标题位「{vm.CurrentLyricText}」（第 {vm.CurrentLyricIndex + 1} / {vm.Lyrics.Count} 行）");
+
+        // 先拍一张收起态: 那条 55 高的胶囊才是常态, 展开只是点开之后的样子.
+        // 等一拍再拍, 开局那几次 Arrange 还没把宽度铺满, 早拍会拍到挤在左边的半成品.
+        await Task.Delay(600);
+        RenderIsland(island, path + ".collapsed.png");
+
+        // 点真按钮展开. 高度是逐帧往上长的, 等它走到目标值再渲染,
+        // 否则截到的是动画中途(只剩半截列表).
+        if (island.FindControl<Button>("QueueToggleButton") is { } toggle)
+            toggle.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        else
+            Console.WriteLine("没找到队列键（截图继续）。");
+
+        var lastHeight = island.Bounds.Height;
+        for (var i = 0; i < 40; i++)
+        {
+            await Task.Delay(100);
+
+            var now = island.Bounds.Height;
+            if (Math.Abs(now - lastHeight) < 0.5 && Math.Abs(now - island.Height) < 0.5)
+                break;
+
+            lastHeight = now;
+        }
+
+        await Task.Delay(200);
+        Console.WriteLine($"展开后高度 {island.Bounds.Height:F0}（目标 {island.Height:F0}），" +
+                          $"队列面板可见 {island.FindControl<Border>("QueueHost")?.IsVisible}");
+
+        // 顺带在这个独立窗口里真弹一次队列行的右键菜单:
+        // 菜单是 Popup, 截图拍不到它, 但至少能确认它在这个顶层窗口里建得起来, 量得出尺寸.
+        if (island is Views.PlayIslandWindow islandWindow
+            && vm.QueueItems.FirstOrDefault() is { } firstRow
+            && island.GetVisualDescendants().OfType<Button>()
+                .FirstOrDefault(b => b.Classes.Contains("queueRow")) is { } rowButton)
+        {
+            var menu = islandWindow.BuildQueueRowMenu(vm, firstRow);
+            menu.Open(rowButton);
+            await Task.Delay(400);
+            Console.WriteLine($"右键菜单 {menu.Bounds.Width:F0}x{menu.Bounds.Height:F0}，" +
+                              $"一级 {menu.Items.Count} 项（含分隔线）");
+            menu.Close();
+        }
+
+        RenderIsland(island, path);
+    }
+
+    /// <summary>把播放岛按当前尺寸渲染成 PNG.</summary>
+    private static void RenderIsland(Window island, string path)
+    {
+        var width = (int)Math.Max(island.Bounds.Width, island.Width);
+        var height = (int)Math.Max(island.Bounds.Height, island.Height);
+        if (width <= 0 || height <= 0)
+            throw new InvalidOperationException($"播放岛尺寸无效：{width}x{height}");
+
+        using var bitmap = new RenderTargetBitmap(new PixelSize(width, height), new Vector(96, 96));
+        bitmap.Render(island);
+
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
+        using var file = File.Create(path);
+        bitmap.Save(file, new PngBitmapEncoderOptions());
+
+        Console.WriteLine($"已渲染 {Path.GetFullPath(path)}（{width}x{height}）");
     }
 
     private static MusicPage PageOf(string name) => name.ToLowerInvariant() switch

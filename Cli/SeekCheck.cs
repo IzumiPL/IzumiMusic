@@ -113,7 +113,7 @@ public static class SeekCheck
         for (var i = 0; i < 40; i++)
         {
             await Task.Delay(100);
-            if (vm.PositionText != before || vm.Status.Contains("定位", StringComparison.Ordinal))
+            if (vm.PositionText != before)
                 break;
         }
 

@@ -2,9 +2,11 @@ using System;
 using System.Collections.ObjectModel;
 using System.Threading.Tasks;
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using IzumiMusic.Models;
+using IzumiMusic.Messaging;
 using IzumiMusic.Services;
 using IzumiMusic.Services.QQMusic;
 
@@ -42,12 +44,6 @@ public partial class MainViewModel
         ? Lyrics[CurrentLyricIndex + 1].Text
         : "";
 
-    partial void OnNowPlayingTitleChanged(string value)
-    {
-        OnPropertyChanged(nameof(CurrentLyricText));
-        OnPropertyChanged(nameof(NextLyricText));
-    }
-
     // ---------------------------------------------------------------- 窗口开关
 
     /// <summary>
@@ -57,9 +53,17 @@ public partial class MainViewModel
     [ObservableProperty]
     public partial bool IsLyricsOpen { get; set; }
 
+    partial void OnIsLyricsOpenChanged(bool value)
+        => AppMessage.Send(new LyricsOverlayRequestMessage(value));
+
     /// <summary>桌面歌词窗口是否显示。真正的窗口由主窗口代码后置开关。</summary>
     [ObservableProperty]
     public partial bool IsDesktopLyricsOpen { get; set; }
+
+    partial void OnIsDesktopLyricsOpenChanged(bool value)
+        => AppMessage.Send(new DesktopLyricsVisibilityMessage(value));
+
+    partial void OnLyricsCoverChanged(Bitmap? value) => PublishPlayback();
 
     // ---------------------------------------------------------------- 桌面歌词外观
 
@@ -131,7 +135,7 @@ public partial class MainViewModel
     private void ToggleDesktopLyrics()
     {
         IsDesktopLyricsOpen = !IsDesktopLyricsOpen;
-        Say(IsDesktopLyricsOpen ? "桌面歌词：开" : "桌面歌词：关");
+        InfoBarService.Info(IsDesktopLyricsOpen ? "桌面歌词：开" : "桌面歌词：关");
 
         AppSettings.Current.DesktopLyricsIsVisible = IsDesktopLyricsOpen;
         AppSettings.Current.Save();
@@ -159,6 +163,7 @@ public partial class MainViewModel
 
             OnPropertyChanged(nameof(HasLyrics));
             OnPropertyChanged(nameof(ShowNoLyricsHint));
+            AppMessage.Send(new LyricsLineChangedMessage(-1, Lyrics.Count));
             UpdateLyricIndex(_session?.PositionMs ?? 0);
         }
         catch (Exception)
@@ -179,6 +184,7 @@ public partial class MainViewModel
         OnPropertyChanged(nameof(HasCurrentLyric));
         OnPropertyChanged(nameof(CurrentLyricText));
         OnPropertyChanged(nameof(NextLyricText));
+        AppMessage.Send(new LyricsLineChangedMessage(-1, 0));
     }
 
     /// <summary>按播放位置找到该唱的那一行。Tick 每 200ms 调一次。</summary>
@@ -211,5 +217,8 @@ public partial class MainViewModel
         OnPropertyChanged(nameof(HasCurrentLyric));
         OnPropertyChanged(nameof(CurrentLyricText));
         OnPropertyChanged(nameof(NextLyricText));
+
+        // 视图不再绑 CurrentLyricIndex（它拿不到外壳），当前行只能靠这条消息推过去。
+        AppMessage.Send(new LyricsLineChangedMessage(index, Lyrics.Count));
     }
 }

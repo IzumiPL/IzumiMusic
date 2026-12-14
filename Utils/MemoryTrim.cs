@@ -1,5 +1,4 @@
 using System;
-using System.Runtime.InteropServices;
 using Avalonia.Threading;
 
 namespace IzumiMusic.Utils;
@@ -23,7 +22,6 @@ namespace IzumiMusic.Utils;
 /// </summary>
 internal static class MemoryTrim
 {
-    private const long MAX_WORKING_SET = 250L * 1024 * 1024;
     /// <summary>Freed bytes below which returning the pages is not worth the page faults.</summary>
     private const long WORTH_RETURING = 4L * 1024 * 1024;
     
@@ -94,41 +92,5 @@ internal static class MemoryTrim
         {
             return;
         }
-
-        // ReturnPages();
     }
-
-    /// <summary>
-    /// Empties the working set: the pages the process still maps but has not touched are
-    /// dropped, and come back only if they are used again. -1 for both sizes is the documented
-    /// way of saying "work it out yourself".
-    /// </summary>
-    private static void ReturnPages()
-    {
-        if (!OperatingSystem.IsWindows())
-        {
-            return;
-        }
-
-        try
-        {
-            using var process = System.Diagnostics.Process.GetCurrentProcess();
-
-            if (process.WorkingSet64 > MAX_WORKING_SET)
-            {
-                SetProcessWorkingSetSize(GetCurrentProcess(), -1, -1); 
-            }
-        }
-        catch (Exception)
-        {
-            // A refused trim is a missed optimisation, never a failure the user should see.
-        }
-    }
-
-    [DllImport("kernel32.dll", SetLastError = true)]
-    private static extern nint GetCurrentProcess();
-
-    [DllImport("kernel32.dll", SetLastError = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool SetProcessWorkingSetSize(nint process, nint minimum, nint maximum);
 }

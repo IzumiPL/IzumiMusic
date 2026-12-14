@@ -8,7 +8,7 @@ using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
-using IzumiMusic.ViewModels;
+using IzumiMusic.Messaging;
 using IzumiUI.Styling;
 
 namespace IzumiMusic.Views.Controls;
@@ -36,7 +36,10 @@ public partial class LyricsView : UserControl
 
     private readonly DispatcherTimer _resumeTimer;
 
-    private MainViewModel? _vm;
+    /// <summary>当前唱到第几行、一共几行。由歌词消息推送，控件不读 ViewModel 的集合。</summary>
+    private int _lyricCount;
+
+    private int _currentIndex = -1;
 
     /// <summary>用户最近动过滚动条，暂时不要抢。</summary>
     private bool _follow = true;
@@ -46,6 +49,23 @@ public partial class LyricsView : UserControl
     public LyricsView()
     {
         InitializeComponent();
+
+        AppMessage.Handle<LyricsLineChangedMessage>(this, message =>
+        {
+            var firstBatch = _lyricCount != message.Count;
+            _lyricCount = message.Count;
+            _currentIndex = message.Index;
+
+            // 歌词是一次性灌进来的，布局要下一帧才算出完整高度；
+            // 逐行推进则直接滑过去，带一点过渡。
+            Dispatcher.UIThread.Post(
+                () =>
+                {
+                    UpdatePaddings();
+                    ScrollToCurrent(animate: !firstBatch && message.Index >= 0);
+                },
+                DispatcherPriority.Loaded);
+        });
 
         // 滚到当前行时带一点过渡，切行是滑过去而不是跳过去。
         LyricScroll.Transitions = new Transitions
@@ -100,28 +120,6 @@ public partial class LyricsView : UserControl
         base.OnDetachedFromVisualTree(e);
     }
 
-    protected override void OnDataContextChanged(EventArgs e)
-    {
-        base.OnDataContextChanged(e);
-
-        if (_vm is not null)
-        {
-            _vm.PropertyChanged -= OnViewModelPropertyChanged;
-            _vm.Lyrics.CollectionChanged -= OnLyricsChanged;
-        }
-
-        _vm = DataContext as MainViewModel;
-
-        if (_vm is not null)
-        {
-            _vm.PropertyChanged += OnViewModelPropertyChanged;
-            _vm.Lyrics.CollectionChanged += OnLyricsChanged;
-        }
-
-        UpdatePaddings();
-        ScrollToCurrent(animate: false);
-    }
-
     /// <summary>截图 / 自检用：把滚动状态打出来。</summary>
     public void DumpLayout()
     {
@@ -130,7 +128,7 @@ public partial class LyricsView : UserControl
 
         Console.WriteLine($"[lyric-layout] viewport={LyricViewport.Bounds.Height:F0} " +
                           $"extent={LyricScroll.Extent.Height:F0} offset={LyricScroll.Offset.Y:F0} " +
-                          $"pad={LyricTopPad.Height:F0} lines={lines} idx={_vm?.CurrentLyricIndex}");
+                          $"pad={LyricTopPad.Height:F0} lines={lines} idx={_currentIndex}");
     }
 
     /// <summary>
@@ -175,40 +173,6 @@ public partial class LyricsView : UserControl
 
     // ---------------------------------------------------------------- 定位
 
-    private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
-    {
-        switch (e.PropertyName)
-        {
-            case nameof(MainViewModel.CurrentLyricIndex):
-                if (_follow)
-                    ScrollToCurrent(animate: true);
-                break;
-
-            case nameof(MainViewModel.HasLyrics):
-                // 歌词是一次性灌进来的，布局要下一帧才算出完整高度。
-                Dispatcher.UIThread.Post(
-                    () =>
-                    {
-                        UpdatePaddings();
-                        ScrollToCurrent(animate: false);
-                    },
-                    DispatcherPriority.Loaded);
-                break;
-        }
-    }
-
-    private void OnLyricsChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
-    {
-        // 逐行 Add 时集合每加一条都会响一次；合并到一帧后统一重算。
-        Dispatcher.UIThread.Post(
-            () =>
-            {
-                UpdatePaddings();
-                ScrollToCurrent(animate: false);
-            },
-            DispatcherPriority.Loaded);
-    }
-
     /// <summary>
     /// 上下各垫半个视口再减半行：这样第 0 行居中时偏移正好是 0，
     /// 最后一行居中时也正好顶到 ScrollViewer 的最大偏移，首尾都不会卡住。
@@ -225,7 +189,7 @@ public partial class LyricsView : UserControl
 
     private void ScrollToCurrent(bool animate, double viewportHeight = 0)
     {
-        if (_vm is null || _vm.Lyrics.Count == 0)
+        if (_lyricCount == 0)
         {
             SetOffset(0, animate: false);
             return;
@@ -235,7 +199,7 @@ public partial class LyricsView : UserControl
         if (viewport < LineHeight * 2)
             return; // 还没量开，按小尺寸算出来的偏移会把歌词推到奇怪的位置
 
-        var index = Math.Clamp(_vm.CurrentLyricIndex, 0, _vm.Lyrics.Count - 1);
+        var index = Math.Clamp(_currentIndex, 0, _lyricCount - 1);
 
         // 内容坐标里，第 i 行的中心在「顶部垫高 + i*行高 + 半行高」处；
         // 减去半个视口就是要滚到的偏移（顶部垫高恰好是 视口/2 - 半行高，
@@ -286,5 +250,18 @@ public partial class LyricsView : UserControl
 
         _follow = false;
         _resumeTimer.Start();
+    }
+
+    private void OnLyricLineFontSizeChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+    {
+        if (e.Property == TextBlock.FontSizeProperty)
+        {
+            if (sender is TextBlock tb)
+            {
+                Console.WriteLine($"fs: {tb.FontSize}, height: {tb.Height}");
+                tb.Height = tb.FontSize + (tb.FontSize >= 16 ? 36 : 18);
+                Console.WriteLine($"new-height: {tb.Height}");
+            }
+        }
     }
 }

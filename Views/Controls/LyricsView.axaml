@@ -168,11 +168,13 @@
                       Classes="lyricLine"
                       Classes.current="{Binding IsCurrent}"
                       Height="52"
+                      PropertyChanged="OnLyricLineFontSizeChanged"
                       HorizontalAlignment="{DynamicResource LyricsHorizontalAlignment}"
                       Text="{Binding Text}"
                       TextAlignment="Center"
                       TextTrimming="CharacterEllipsis"
-                      VerticalAlignment="Center" />
+                      VerticalAlignment="Center" >
+                      </TextBlock>
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
@@ -234,6 +236,7 @@
         <Border.Styles>
           <Style Selector="ToolTip">
             <Setter Property="Foreground" Value="{DynamicResource TooltipForeground}" />
+            <Setter Property="FontWeight" Value="Normal"></Setter>
           </Style>
         </Border.Styles>
         <Border.Resources>

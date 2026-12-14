@@ -82,7 +82,9 @@ public static class StepCheck
 
     private static async Task WaitPlayingAsync(MainViewModel vm)
     {
-        for (var i = 0; i < 60 && vm.Status.Contains("取播放地址", StringComparison.Ordinal); i++)
+        // 播放流程不再往 Status 写过程文案了，直接等「真的开播」这个信号，
+        // 再留半秒让列表高亮 / Selected 跟上。
+        for (var i = 0; i < 60 && !vm.IsPlaying; i++)
             await Task.Delay(120);
 
         await Task.Delay(500);

@@ -1,11 +1,11 @@
-using System;
 using System.Threading.Tasks;
 using Avalonia.Controls;
-using Avalonia.Controls.Primitives;
-using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
+using IzumiMusic.Messaging;
 using IzumiMusic.Services;
+// 只为了认出目录行那个数据项的类型（Tag 上挂的是 LocalFolderRow），
+// 不在这里取任何 ViewModel 实例。
 using IzumiMusic.ViewModels.Pages;
 using IzumiMusic.Views.Dialogs;
 using IzumiUI.Controls;
@@ -18,10 +18,11 @@ namespace IzumiMusic.Views.Pages;
 /// 这里做三类「视图才有资格做」的事：
 /// <list type="bullet">
 /// <item>文件夹选择器属于 TopLevel 的能力（StorageProvider），ViewModel 拿不到；</item>
-/// <item>确认 / 命名弹窗要挂到窗口的 OverlayLayer 上，也得有控件实例；</item>
-/// <item>胶囊 / 滑杆只用单向绑定，用户操作由 Click 与 ValueChanged 转成 ViewModel 调用，
-/// 免得控件初始化时把默认值写回配置。</item>
+/// <item>确认弹窗要挂到窗口的 OverlayLayer 上，也得有控件实例；</item>
+/// <item>胶囊 / 滑杆只用单向绑定，用户操作由 Click 与 ValueChanged 转成消息。</item>
 /// </list>
+/// 一律发消息，不再 <c>DataContext as SettingsPageViewModel</c>：页面上的业务归 ViewModel，
+/// 视图只负责把「用户做了什么」翻译成一条消息。
 /// </summary>
 public partial class SettingsPage : UserControl
 {
@@ -36,8 +37,6 @@ public partial class SettingsPage : UserControl
         InitializeComponent();
     }
 
-    private SettingsPageViewModel? Vm => DataContext as SettingsPageViewModel;
-
     /// <summary>
     /// 选目录 → 起名字 → 加进列表。
     ///
@@ -46,7 +45,7 @@ public partial class SettingsPage : UserControl
     /// </summary>
     private async void OnPickLocalFolder(object? sender, RoutedEventArgs e)
     {
-        if (_pickingFolder || Vm is not { } vm)
+        if (_pickingFolder)
             return;
 
         var provider = TopLevel.GetTopLevel(this)?.StorageProvider;
@@ -69,13 +68,6 @@ public partial class SettingsPage : UserControl
             if (picked.Count == 0 || picked[0].TryGetLocalPath() is not { Length: > 0 } path)
                 return;
 
-            if (vm.HasLocalFolder(path))
-            {
-                await DialogService.ConfirmAsync(this, "已经添加过",
-                    "这个目录已经在列表里了，同一份歌不会重复加。", "知道了", cancelText: null);
-                return;
-            }
-
             var name = await DialogService.PromptAsync(
                 this,
                 "目录名称",
@@ -86,7 +78,7 @@ public partial class SettingsPage : UserControl
             if (name is null)
                 return;
 
-            await vm.AddLocalFolderAsync(path, name);
+            AppMessage.Send(new AddLocalFolderRequestMessage(path, name));
         }
         catch (TaskCanceledException)
         {
@@ -100,7 +92,7 @@ public partial class SettingsPage : UserControl
 
     private async void OnDeleteLocalFolder(object? sender, RoutedEventArgs e)
     {
-        if (Vm is not { } vm || sender is not Control { Tag: LocalFolderRow row })
+        if (sender is not Control { Tag: LocalFolderRow row })
             return;
 
         var ok = await DialogService.ConfirmAsync(
@@ -110,14 +102,11 @@ public partial class SettingsPage : UserControl
             "移除");
 
         if (ok)
-            vm.RemoveLocalFolder(row.Folder);
+            AppMessage.Send(new RemoveLocalFolderRequestMessage(row.Folder));
     }
 
-    private async void OnRescanLocalFolder(object? sender, RoutedEventArgs e)
-    {
-        if (Vm is { } vm)
-            await vm.RescanLocalAsync();
-    }
+    private void OnRescanLocalFolder(object? sender, RoutedEventArgs e)
+        => AppMessage.Send(new RescanLocalFoldersRequestMessage());
 
     /// <summary>
     /// 目录行上的「恢复 N 首」：只放回这个目录里被移除的歌，别的目录不动。
@@ -125,17 +114,17 @@ public partial class SettingsPage : UserControl
     /// </summary>
     private async void OnRestoreFolderHiddenLocal(object? sender, RoutedEventArgs e)
     {
-        var dialog = new ActionDialog()
+        if (sender is not Control { Tag: LocalFolderRow row })
+            return;
+
+        var dialog = new ActionDialog
         {
             Title = "你确定要恢复该目录移除的音乐吗?", PrimaryButtonText = "确认", CancelButtonText = "取消",
             DefaultButton = ActionDialogButton.Primary
         };
 
         if (await dialog.ShowAsync(TopLevel.GetTopLevel(this)) == ActionDialogResult.Primary)
-        {
-            if (Vm is { } vm && sender is Control { Tag: LocalFolderRow row })
-                await vm.RestoreHiddenLocalAsync(row);
-        }
+            AppMessage.Send(new RestoreHiddenLocalRequestMessage(row.Folder));
     }
 
     private void OnCheckedUpdate(object? sender, RoutedEventArgs e)
@@ -151,13 +140,13 @@ public partial class SettingsPage : UserControl
     /// </summary>
     private void OnCacheLimitChanged(object? sender, SelectionChangedEventArgs e)
     {
-        if (Vm is { } vm && sender is ComboBox { SelectedIndex: >= 0 } combo)
-            vm.SetCacheLimit(combo.SelectedIndex);
+        if (sender is ComboBox { SelectedIndex: >= 0 } combo)
+            AppMessage.Send(new CacheLimitChangeMessage(combo.SelectedIndex));
     }
 
     private async void OnPickCacheDirectory(object? sender, RoutedEventArgs e)
     {
-        if (_pickingCacheFolder || Vm is not { } vm)
+        if (_pickingCacheFolder)
             return;
 
         var provider = TopLevel.GetTopLevel(this)?.StorageProvider;
@@ -179,7 +168,7 @@ public partial class SettingsPage : UserControl
             if (picked.Count == 0 || picked[0].TryGetLocalPath() is not { Length: > 0 } path)
                 return;
 
-            await vm.ChangeCacheDirectoryAsync(path);
+            AppMessage.Send(new CacheDirectoryChangeMessage(path));
         }
         catch (TaskCanceledException)
         {
@@ -191,17 +180,11 @@ public partial class SettingsPage : UserControl
         }
     }
 
-    private async void OnResetCacheDirectory(object? sender, RoutedEventArgs e)
-    {
-        if (Vm is { } vm)
-            await vm.ChangeCacheDirectoryAsync(null);
-    }
+    private void OnResetCacheDirectory(object? sender, RoutedEventArgs e)
+        => AppMessage.Send(new CacheDirectoryChangeMessage(null));
 
     private async void OnClearCache(object? sender, RoutedEventArgs e)
     {
-        if (Vm is not { } vm)
-            return;
-
         var dialog = new ActionDialog
         {
             Title = "清掉所有缓存？封面和听过的歌要重新下载，账号和歌单不受影响。",
@@ -212,20 +195,18 @@ public partial class SettingsPage : UserControl
         };
 
         if (await dialog.ShowAsync(TopLevel.GetTopLevel(this)) == ActionDialogResult.Primary)
-            await vm.ClearCacheAsync();
+            AppMessage.Send(new ClearCacheRequestMessage());
     }
 
     private async void OnShowConfirmLogoutDialog(object? sender, RoutedEventArgs e)
     {
-        var dialog = new ActionDialog()
+        var dialog = new ActionDialog
         {
             Title = "你确认要退出登录吗?", PrimaryButtonText = "确定", CancelButtonText = "取消",
             DefaultButton = ActionDialogButton.Primary
         };
 
         if (await dialog.ShowAsync(TopLevel.GetTopLevel(this)) == ActionDialogResult.Primary)
-        {
-            Vm?.LogoutCommand.Execute(null);
-        }
+            AppMessage.Send(new LogoutRequestMessage());
     }
 }

@@ -1,257 +1,671 @@
-# IzumiMusic
+<h1 align="center">IzumiMusic</h1>
 
-一个用 Avalonia + IzumiUI 写的桌面音乐客户端：在线曲库接 QQ 音乐，本地曲库直接读自己硬盘上的文件，两边共用同一套列表、播放器和歌词。
+基于 **Avalonia + IzumiUI** 的跨平台桌面音乐播放器,整合 QQ 音乐在线曲库与本地音乐在线歌曲和本地歌曲共用播放队列、播放控制及歌词界面
 
----
+## 功能一览
 
-## 目录
+### QQ 音乐在线功能
 
-- [功能](#功能)
-- [技术栈](#技术栈)
-- [目录结构](#目录结构)
-- [构建与运行](#构建与运行)
-- [数据与配置](#数据与配置)
-- [快捷键](#快捷键)
-- [命令行自检](#命令行自检)
-- [已知限制](#已知限制)
+- QQ / 微信扫码登录,保存并恢复登录状态
+- 首页推荐、每日推荐
+- 按关键词搜索歌曲,并支持分页加载
+- 查看官方排行榜及榜单歌曲
+- 浏览电台推荐,支持电台歌曲自动续播
+- 查看个人歌单、我喜欢的歌曲及已购数字专辑
+- 创建、删除、重命名歌单,编辑歌单简介和封面
+- 收藏 / 取消收藏歌曲,将歌曲添加到歌单
+- 根据账号权限获取标准、高品质或无损音质的播放资源
 
----
+在线歌曲、歌单和音质的可用范围由 QQ 音乐账号权限、地区及服务端策略决定
 
-## 功能
+### 本地音乐库
 
-### 在线（需要扫码登录 QQ 音乐）
+- 添加多个音乐目录,递归扫描目录中的音频文件
+- 读取标题、歌手、专辑、时长等标签；标签不完整时尝试根据文件名识别信息
+- 支持扫描的扩展名包括 `.mp3`、`.flac`、`.m4a`、`.aac`、`.wav`、`.ogg`、`.wma`、`.ape`
+- 隐藏不需要显示的本地歌曲,并可按目录恢复
+- 本地文件直接从磁盘读取,不会上传到网络
 
-| 页面 | 说明 |
-| --- | --- |
-| 首页 | 今日为你推荐（推荐流歌单）、每日推荐大卡（右侧是今天第一首的封面）、精选歌单、榜单卡片、我的歌单 |
-| 每日推荐 | 每天一份的推荐流 + 大封面抬头 |
-| 电台 | 一张「正在放」的大卡（封面 / 曲名 / 歌手 / 播放暂停 / 下一首 / 换一批），开台只取 10 首，听完自动接着补；队列只在右侧播放列表抽屉里（翻页 → 回第一页重筛 → 热歌兜底） |
-| 排行榜 | 官方榜单目录，选中即时切换 |
-| 已购音乐 | 已购专辑墙 + 曲目表 |
-| 我的歌单 | 自己的歌单 + 「我喜欢」；支持新建、改名、换封面（同步到账号）、删除（二次确认）、移除曲目 |
-| 搜索 | 关键词搜索，滚动到底自动翻页 |
-
-- 扫码登录（QQ / 微信），凭证本地保存，登录后可读会员曲、无损音质。
-- 「我喜欢」在全局建一张 mid 索引，任何页面上的心形都同步。
-
-### 本地音乐
-
-- 可以添加多个本地目录，每个目录在侧栏「本地」下单独占一项；父子目录重复扫描会按完整路径去重。
-- 右键「从列表中移除」只把记录藏起来（写进配置），磁盘上的文件不动；设置 →「本地音乐目录」里每个目录行右边有「恢复 N 首」，只放回这个目录里被移除的歌，不会牵动别的目录。
-- 本地文件不走网络：直接开解码器，标签时长不可靠时以解码器算出来的为准。
+扫描器识别扩展名不代表所有编码都已在每个平台验证可播放,实际解码能力取决于 MiniAudio 和运行环境
 
 ### 播放与队列
 
-- 边下边播：先缓冲一段再开声，拖动进度条会重新起流并定位。
-- 播放队列是「开播那一刻的快照」，切页、搜索都不会打断正在听的那一串。
-- 播放列表抽屉（`PopupDrawer`，从右侧滑出）：
-  - 打开时自动滚到正在播放的那一首，抬头显示「第 3 / 42 首」；
-  - 行首悬停浮出播放键，正在播的那一行换成三根跳动的小条（暂停时冻住）；曲目表用的是同一套（`NowPlayingBars`）；
-  - 行上右键可以「立即播放」或「从播放列表移除」，移掉正在播的那首不会打断播放；
-  - 曲目表右键「添加到播放列表」把歌补到队尾（重复添加会被挡下）。
-- 播放失败自动接下一首：取不到播放地址、解码异常、流中途断掉都会自动往后跳一首，连续失败到上限才停手并报错。
-- 循环三态（关 / 列表循环 / 单曲循环）、随机播放；电台在队列快放完时自动补货。
+- 播放、暂停、上一首、下一首、音量调节和进度定位
+- 随机播放、关闭循环、列表循环、单曲循环
+- 在线音频流式缓冲；本地文件与在线歌曲使用统一播放链路
+- 播放队列支持查看、定位当前歌曲及管理队列项目
+- 切换页面或搜索歌曲不会意外替换当前播放队列
+- 电台队列接近末尾时自动获取后续歌曲
+- 播放失败时尝试跳过当前歌曲；连续失败达到阈值后停止播放并提示
+- 保存最近一次播放队列和进度；重新启动后恢复播放现场,但不会自动开始播放
+- 桌面顶部有一条**播放岛**：无边框置顶的小胶囊，中间那行显示**当前歌词**（单行收尾，没唱到 / 没歌词时回落成歌名，歌名挂在悬停提示上）和一条律动条（`Controls/Equalizer`，条数 / 高度 / 节奏都是属性），点右侧列表图标向下展开当前队列、再点收起，左侧图标回到主窗口；展开时会自动滚到正在播的那一首
+- 播放岛跟着主窗口的生死走：主窗口显示时它浮上来，关闭时一起收掉（收进托盘 / 点托盘图标隐藏时也一起藏），所以点 ✕ 是真的退出，进程不会赖在后台
+- 播放岛的队列行支持右键：**添加到我喜欢**（已收藏时变成「从「我喜欢」移除」）、**添加到**（二级菜单里是账号里的歌单）、**从播放列表移除**
 
-### 系统媒体卡（Linux / MPRIS）
+### 歌词与桌面歌词
 
-- 播放时在桌面上挂一块系统媒体卡：GNOME 43+ 的通知中心 / 快速设置、KDE 的「媒体控制器」、锁屏上的播放控件，都能看到封面、标题、歌手、进度条。
-- 卡上的播放 / 暂停 / 上一首 / 下一首 / 拖进度 / 音量，反过来直接控制播放器；循环与随机也双向同步。
-- `CanGoNext` / `CanGoPrevious` 会随「有没有曲目」一起广播。这俩不主动推的话，桌面只拿着启动时读到的 `false`，把切歌按钮一直置灰——表现就是「点了没反应」。
-- 实现是自己当一台 MPRIS 播放器（`Services/MediaSession/`）：`org.mpris.MediaPlayer2.IzumiMusic`，对象路径 `/org/mpris/MediaPlayer2`。
-  - 用 `Tmds.DBus.Protocol`（低层、无反射）而不是高层封装，`PublishAot` 下才不会被裁剪掉；
-  - 位置**不主动广播**：协议里 `Position` 是客户端读的，桌面按 `PlaybackStatus` 自己插值，只在切歌 / seek 时校准；
-  - 封面走 `file://`，写到临时目录（`izumi-media-art`），跟「缓存开关」无关——关掉缓存也不该让媒体卡变成灰块；
-  - 窗口收进托盘时媒体卡留着（歌还在放），真退出才释放总线名。
-- 桌面环境靠 `DesktopEntry=izumimusic` 找 `.desktop` 里的图标和名字。这份文件不用手动装：程序启动时会把它和图标写进 `~/.local/share`（模板是 `Assets/izumimusic.desktop`，`Exec` 换成本机真实路径），内容已经是最新就一个字节都不写，免得每次启动都让桌面重扫一遍。
-- **单实例**：点桌面图标、点媒体卡上的应用名，都不会再起一个进程，而是把已经在跑的那个窗口抬出来（`Services/SingleInstance.cs`，Unix socket 抢占 + 一行激活消息）。没有这道闸门时，第二次启动的进程抢不到 MPRIS 名字，会退成 `instance<pid>` 另挂一张空媒体卡——那张卡上的上一首/下一首对着一个没有队列的播放器，按了没反应。
-- 多个实例同时开时，后启动的会退到 `org.mpris.MediaPlayer2.IzumiMusic.instance<pid>`，不会被前一个挡住。
+- 歌词页面显示专辑封面和逐行歌词
+- 歌词根据播放进度自动滚动；手动滚动后暂时停止自动跟随
+- 提供独立桌面歌词窗口
+- 可设置桌面歌词字体、字号、行数、对齐方式和播放状态颜色
+- 保存桌面歌词窗口位置,并在原位置不可用时回退到可见屏幕区域
+- Windows 支持桌面歌词窗口鼠标穿透 / 锁定相关操作
 
-### 缓存
+### 外观、缓存与系统集成
 
-- 默认**不缓存**（设置 →「缓存上限」第一格）。选了上限之后，封面和听过的歌才落盘（`CacheStore`）：封面按 URL 存原始字节，同一张图不同尺寸共用一份；音频按「mid + 音质」存，所以同一首歌第二次听直接读本地文件，不走网络（流地址里的 vkey 每次都变，按 URL 存永远不会命中）。
-- 设置 →「缓存」里可以选不缓存 / 上限（256 MB / 512 MB / 1 GB / 2 GB / 4 GB / 8 GB / 10 GB）、换目录（会把已有缓存搬过去）、看已用空间、一键清空。超出上限按「最久没用」先删，删到上限的九成——留点余量，免得每存一张封面就全盘扫一遍。关掉缓存只是不再读写，盘上已有的文件留着（换成上限时还能直接用），想释放就点「清除缓存」。
-- 只缓存收全的音频：断流、被服务器掐断的半截文件不存，下次重下；读到的缓存文件解不开就删掉重下，不会一直撞同一个坏文件。
+- 跟随系统、浅色和深色主题
+- 预设及自定义强调色
+- 设置默认音质、音量、歌词样式、窗口关闭行为
+- 管理本地音乐目录
+- 可启用封面和音频磁盘缓存,设置容量上限、迁移缓存目录及清理缓存
+- Linux 通过 MPRIS 接入 GNOME、KDE 等桌面环境的系统媒体控制
+- 系统媒体控制支持曲目信息、播放 / 暂停、上一首 / 下一首、定位、音量和播放模式
+- 全局快捷键控制播放和桌面歌词
 
-### 歌词
+## 使用方法
 
-- 歌词页：整窗覆盖层，左侧大封面，右侧逐行滚动。
-- 桌面歌词：独立窗口（不属于主窗口，最小化主窗口不会被带走），歌词逐句高亮；字号、字体、行数（1 / 2 行）、两种颜色都可调。
+### 1. 启动与首次使用
 
-### 外观与系统
+1. 启动 IzumiMusic
+2. 如果只想播放本地音乐,可以先进入设置,添加一个或多个音乐目录
+3. 如果需要使用 QQ 音乐在线曲库,进入登录页面,使用 QQ 或微信扫码登录
+4. 登录成功后返回首页,即可浏览推荐、搜索歌曲或打开个人歌单
+5. 点击歌曲开始播放；播放栏可以控制播放状态、音量和进度
 
-- 主题：跟随系统 / 浅色 / 深色；强调色预设 + 自定义取色，整条 `Primary*` 色阶和首页渐变一起变。
-- 提示条走库里的 `InfoBarHost`：`title` 是等级标签（提示 / 成功 / 警告 / 错误），`content` 是具体消息；播放过程中的正常状态不弹条。
-- 托盘图标常驻；关闭按钮行为可选「收进托盘」（默认）或「退出程序」。
-- 全局快捷键（见下表），即使窗口在托盘里也生效。
+在线功能需要网络连接未登录时可以使用部分公开内容,但个人歌单、收藏及账号权限相关音质需要登录
 
----
+### 2. 搜索与播放在线歌曲
 
-## 技术栈
+1. 打开搜索页面,输入歌曲名、歌手名或相关关键词
+2. 从搜索结果中选择歌曲
+3. 点击歌曲播放,歌曲会进入当前播放队列
+4. 打开播放队列可以查看当前队列,并对队列中的歌曲进行管理
+5. 在设置中选择播放音质若账号无对应权限,服务端可能无法提供所选音质
 
-| 组件 | 用途 |
-| --- | --- |
-| .NET 10 / C# | 目标框架 `net10.0`，开启 nullable |
-| [Avalonia](https://avaloniaui.net/) 12.1.4 | 跨平台 UI 框架 |
-| [IzumiUI](../IzumiUI) | 控件与主题库（`IzumiWindow`、`Sidebar`、`PopupDrawer`、`ActionDialog`、`InfoBarHost`、`ToolButton` 等） |
-| CommunityToolkit.Mvvm 8.4.2 | `ObservableProperty` / `RelayCommand` 源生成器 |
-| Hexa.NET.MiniAudio | 音频解码与输出 |
-| InputSharpHook | 全局快捷键钩子 |
-| Tmds.DBus.Protocol | Linux 的 MPRIS 媒体卡（D-Bus 服务端，无反射、AOT 友好） |
-| System.Text.Json（源生成） | 配置与凭证序列化，不走反射 |
+### 3. 使用歌单
 
-架构上是一个外壳 + 多个页面：
+登录 QQ 音乐后,可以进入个人歌单页面：
 
-- `MainViewModel`（按功能拆成 `MainViewModel.Playback.cs`、`.TrackActions.cs`、`.Playlists.cs`、`.Local.cs`、`.Lyrics.cs`、`.Radio.cs`、`.Account.cs`）持有跨页面的状态：播放、队列、账号、歌单、本地目录。
-- `PageViewModel` 的派生类各自持有本页的曲目列表与加载状态，切页不互相干扰。
-- 视图层只做「视图才有资格做」的事：文件选择器、弹窗、拖动、滚动定位。
+- 打开歌单查看歌曲
+- 将歌曲添加到已有歌单或从歌单中移除
+- 创建、重命名或删除歌单
+- 修改歌单简介和封面
+- 对歌曲执行收藏或取消收藏操作
 
----
+歌单编辑属于账号写入操作,会修改 QQ 音乐账户中的数据请确认当前登录账号后再执行
 
-## 目录结构
+### 4. 添加本地音乐
 
-```
-IzumiMusic/
-├─ Models/                 数据模型（Track、TrackRow、PlaylistRow、LocalFolder、Lyrics…）
-├─ Services/
-│  ├─ Audio/               播放器：解码、流缓冲、播放会话
-│  ├─ MediaSession/        系统媒体卡：IMediaSession + MPRIS（Linux）+ 状态桥
-│  ├─ QQMusic/             接口客户端、扫码登录、凭证存储
-│  ├─ AppSettings.cs       本地配置（音量、主题、目录、封面映射、隐藏曲目…）
-│  ├─ CacheStore.cs        磁盘缓存：封面 / 音频、上限淘汰、换目录、清空
-│  ├─ SingleInstance.cs    单实例闸门：第二次启动转发激活请求并退出
-│  ├─ DesktopEntryInstaller.cs  .desktop + 图标自动写进 XDG 目录
-│  └─ RemoteImage.cs       封面下载 + 按宽度解码 + LRU 缓存
-├─ ViewModels/
-│  ├─ MainViewModel.*.cs   外壳：播放 / 队列 / 歌单 / 本地 / 歌词 / 电台 / 账号
-│  └─ Pages/               各页面的 ViewModel
-├─ Views/
-│  ├─ Controls/            TrackList、PlayerBar、LyricsView、SeekBar、右键菜单零件
-│  ├─ Dialogs/             ActionDialog 内容 + 统一弹窗服务
-│  └─ Pages/               各页面视图
-├─ Styles/                 颜色、控件样式
-├─ Cli/                    命令行自检（见下）
-├─ Packaging/              Linux 桌面集成：装到系统目录 / 打包用的脚本（模板在 Assets/）
-├─ Utils/MemoryTrim.cs     空闲时归还内存
-└─ docs/                   截图与设计笔记
-```
+1. 打开设置中的本地音乐目录管理
+2. 添加存放音乐的文件夹
+3. 等待扫描完成,在本地音乐页面查看识别结果
+4. 点击歌曲即可播放
 
----
+本地歌曲的隐藏操作只会影响应用内的音乐列表,不会删除硬盘上的原始文件
 
-## 构建与运行
+### 5. 桌面歌词
 
-需要 .NET 10 SDK，并且同级目录下要有 `IzumiUI` 源码：
+在播放歌曲并获取到歌词后,可以通过播放界面或全局快捷键显示 / 隐藏桌面歌词桌面歌词的字体、字号、颜色、行数和对齐方式可在设置中调整
 
-```
-<父目录>/
-├─ IzumiMusic/   ← 本仓库
-└─ IzumiUI/      ← 控件库（项目引用 ../IzumiUI/src/IzumiUI/IzumiUI.csproj）
-```
 
-```bash
-# 调试构建
-dotnet build
+### 6. 缓存设置
 
-# 运行
-dotnet run
+磁盘缓存默认关闭启用后,应用可以缓存封面和完整音频资源,以减少重复请求
 
-# 发布（csproj 已开 PublishAot / TrimMode=partial）
-dotnet publish -c Release -r win-x64
-```
+- 可以设置缓存容量上限
+- 缓存达到容量上限后,会按最近使用情况淘汰旧内容
+- 可以迁移缓存目录或主动清理缓存
+- 关闭缓存不会自动删除已经生成的缓存文件
 
-Linux 的桌面条目（媒体卡上显示的名字和图标）**不用手动装**：程序启动时会把 `Assets/izumimusic.desktop` 和图标写进 `~/.local/share`，`Exec` 换成本机真实路径。
+### 7. Linux 系统媒体控制
 
-要装到系统目录、或者打包时不想先启动一次，再用脚本（读的是同一份模板）：
+Linux 桌面环境需要可用的 D-Bus 会话总线启动应用后,兼容 MPRIS 的桌面媒体控件可以显示当前曲目信息,并控制播放状态
 
-```bash
-./Packaging/install-desktop.sh /usr/local/share   # → 系统级（要写权限）
-desktop-file-validate ~/.local/share/applications/izumimusic.desktop
-```
-
-> 窗口在任务栏里跟桌面条目对不上、出现两个图标的话，改 `Assets/izumimusic.desktop` 里的 `StartupWMClass`（默认 `IzumiMusic`，取的是进程名）。
-
-> 首次运行会自动创建配置目录；没有登录也能用本地音乐和排行榜，其余页面会显示登录引导。
-
----
-
-## 数据与配置
-
-| 文件 | 位置（Windows） | 内容 |
-| --- | --- | --- |
-| `settings.json` | `%APPDATA%\IzumiMusic\settings.json` | 音质、主题与强调色、音量、桌面歌词设置、关闭行为、本地目录、隐藏的本地曲目、歌单封面映射 |
-| `session.json` | `%APPDATA%\IzumiMusic\session.json` | 登录凭证（等价于密码，文件权限 0600） |
-| `login.log` | `%APPDATA%\IzumiMusic\login.log` | 扫码登录的排查日志 |
-| `Cache/` | `%LOCALAPPDATA%\IzumiMusic\Cache\` | 封面（`image/`）与听过的音频（`audio/`），默认上限 1 GB，可在设置里改目录 / 上限 / 清空 |
-
-Linux / macOS 走平台惯例（如 `~/.config/IzumiMusic/`）。
-
-- 配置读坏了一律回默认值，不会阻塞启动；删掉 `session.json` 等于退出登录。
-- 音量在配置文件里是 `0–100` 的整数，只在传给音频设备时除以 100。
-
----
+如果使用纯 SSH、没有 D-Bus 会话总线的环境,MPRIS 会跳过初始化,不影响应用内的播放功能
 
 ## 快捷键
 
-| 快捷键 | 作用 |
+| 快捷键 | 功能 |
 | --- | --- |
-| `Ctrl+Shift+Left` / `Ctrl+Shift+Right`（Linux）· `Ctrl+Alt+Left` / `Ctrl+Alt+Right`（Windows） | 上一首 / 下一首 |
-| `Ctrl+Alt+Space` | 播放 / 暂停 |
-| `Ctrl+Alt+L` | 收藏 / 取消收藏当前曲目 |
-| `Ctrl+Alt+Shift+L` | 开关桌面歌词 |
-| `Ctrl+Alt+Shift++` / `Ctrl+Alt+Shift+-` | 音量 ±5 |
-| `Esc` | 关闭播放列表抽屉 / 弹窗 |
+| `Ctrl + Alt + Space` | 播放 / 暂停 |
+| `Ctrl + Alt + L` | 收藏 / 取消收藏当前曲目 |
+| `Ctrl + Alt + Shift + L` | 显示 / 隐藏桌面歌词 |
+| `Ctrl + Alt + Shift + 小键盘 +` | 增加音量 |
+| `Ctrl + Alt + Shift + 小键盘 -` | 减小音量 |
+| Linux：`Ctrl + Shift + ← / →` | 上一首 / 下一首 |
+| Windows：`Ctrl + Alt + ← / →` | 上一首 / 下一首 |
+| `Esc` | 关闭播放列表抽屉或弹窗 |
 
----
+全局快捷键可能与桌面环境或其他软件冲突如果快捷键无响应,请检查系统快捷键占用情况, 且暂时不支持自定义快捷键
 
-## 命令行自检
+## API 与服务说明
 
-界面行为大多「只能在运行时看清」，所以项目把这些回归都做成了命令：
+当前主要通过 `QQMusicClient` 封装 QQ 音乐接口，主要实现位于 `Services/QQMusic/`。
 
-```bash
-./bin/Debug/net10.0/IzumiMusic.exe --homecheck
+#### 1.1 接口与方法对照
+
+| 接口功能 | 实际实现方法 | 参数 | 返回类型 | 调用示例 |
+|---|---|---|---|---|
+| QQ 扫码登录 | `QqQrLogin.StartAsync()` | `CancellationToken` | `Task<QqQrLogin>` | `var login = await QqQrLogin.StartAsync();` |
+| QQ 扫码状态 | `PollOnceAsync()` | `CancellationToken` | `Task<QrStatus>` | `var status = await login.PollOnceAsync();` |
+| QQ 登录换取凭证 | `LoginByQqCodeAsync()` | `code` | `Task<AccountSession>` | `var account = await QQMusicClient.LoginByQqCodeAsync(code);` |
+| 微信登录换取凭证 | `LoginByWeChatCodeAsync()` | `code` | `Task<AccountSession>` | `var account = await QQMusicClient.LoginByWeChatCodeAsync(code);` |
+| 恢复登录状态 | `RestoreAccount()` | 无 | `void` | `QQMusicClient.RestoreAccount();` |
+| 保存登录状态 | `SetAccount()` | `AccountSession` | `void` | `QQMusicClient.SetAccount(account);` |
+| 刷新登录凭证 | `RefreshAccountAsync()` | `CancellationToken` | `Task<bool>` | `await QQMusicClient.RefreshAccountAsync();` |
+| 获取用户信息 | `QueryProfileAsync()` | `CancellationToken` | `Task<(string, string)?>` | `var profile = await QQMusicClient.QueryProfileAsync();` |
+| 获取会员信息 | `QueryAccountAsync()` | `CancellationToken` | `Task<AccountInfo?>` | `var info = await QQMusicClient.QueryAccountAsync();` |
+| 首页推荐 | `GetRecommendSectionsAsync()` | `page`、`size` | `Task<IReadOnlyList<RecommendSection>>` | `await QQMusicClient.GetRecommendSectionsAsync();` |
+| 推荐歌单 | `GetRecommendedPlaylistsAsync()` | `page` | `Task<IReadOnlyList<DiscoverPlaylist>>` | `await QQMusicClient.GetRecommendedPlaylistsAsync();` |
+| 歌单广场 | `GetDiscoverPlaylistsAsync()` | `count`、`ct`、`start` | `Task<IReadOnlyList<DiscoverPlaylist>>` | `await QQMusicClient.GetDiscoverPlaylistsAsync(20);` |
+| 每日推荐 | `GetDailyAsync()` | `CancellationToken` | `Task<IReadOnlyList<Track>>` | `await QQMusicClient.GetDailyAsync();` |
+| 为你推荐歌曲 | `GetForYouAsync()` | `CancellationToken` | `Task<IReadOnlyList<Track>>` | `await QQMusicClient.GetForYouAsync();` |
+| 搜索歌曲 | `SearchSongsAsync()` | `query`、`limit`、`page` | `Task<IReadOnlyList<Track>>` | `await QQMusicClient.SearchSongsAsync("周杰伦", 20, 1);` |
+| 获取歌曲详情 | `SongDetailAsync()` | `Track` | `Task<Track?>` | `await QQMusicClient.SongDetailAsync(track);` |
+| 获取播放地址 | `GetStreamAsync()` | `Track`、`Quality` | `Task<StreamInfo?>` | `await QQMusicClient.GetStreamAsync(track);` |
+| 获取歌词 | `GetLyricAsync()` | `Track` | `Task<string?>` | `await QQMusicClient.GetLyricAsync(track);` |
+| 获取排行榜歌曲 | `GetToplistSongsAsync()` | `topid`、`limit`、`begin` | `Task<IReadOnlyList<Track>>` | `await QQMusicClient.GetToplistSongsAsync(26);` |
+| 获取个人歌单 | `GetMyPlaylistsAsync()` | `CancellationToken` | `Task<IReadOnlyList<PlaylistBrief>>` | `await QQMusicClient.GetMyPlaylistsAsync();` |
+| 获取歌单歌曲 | `GetPlaylistSongsAsync()` | `dissId`、`limit` | `Task<IReadOnlyList<Track>>` | `await QQMusicClient.GetPlaylistSongsAsync(dissId);` |
+| 获取我喜欢的歌曲 | `GetLikedAsync()` | `limit` | `Task<IReadOnlyList<Track>>` | `await QQMusicClient.GetLikedAsync();` |
+| 获取已购歌曲 | `GetPurchasedAsync()` | `CancellationToken` | `Task<IReadOnlyList<Track>>` | `await QQMusicClient.GetPurchasedAsync();` |
+| 获取已购专辑 | `GetPurchasedAlbumsAsync()` | `CancellationToken` | `Task<IReadOnlyList<PurchasedAlbum>>` | `await QQMusicClient.GetPurchasedAlbumsAsync();` |
+| 获取专辑歌曲 | `GetAlbumSongsAsync()` | `albumMid` | `Task<IReadOnlyList<Track>>` | `await QQMusicClient.GetAlbumSongsAsync(albumMid);` |
+| 创建歌单 | `CreatePlaylistAsync()` | `name` | `Task<long>` | `await QQMusicClient.CreatePlaylistAsync("我的歌单");` |
+| 删除歌单 | `DeletePlaylistAsync()` | `tid` | `Task` | `await QQMusicClient.DeletePlaylistAsync(tid);` |
+| 重命名歌单 | `RenamePlaylistAsync()` | `tid`、`name` | `Task` | `await QQMusicClient.RenamePlaylistAsync(tid, "新名称");` |
+| 获取歌单详情 | `GetPlaylistMetaAsync()` | `dirId` | `Task<PlaylistMeta?>` | `await QQMusicClient.GetPlaylistMetaAsync(dirId);` |
+| 编辑歌单 | `EditPlaylistAsync()` | `dirId`、`name`、`desc`、`coverUrl`、`isPublic` | `Task` | `await QQMusicClient.EditPlaylistAsync(dirId, desc: "简介");` |
+| 上传歌单封面 | `UploadPlaylistCoverAsync()` | 图片路径 | `Task<string>` | `await QQMusicClient.UploadPlaylistCoverAsync(path);` |
+| 设置歌单封面 | `SetPlaylistCoverAsync()` | `dirId`、图片路径 | `Task<string>` | `await QQMusicClient.SetPlaylistCoverAsync(dirId, path);` |
+| 添加 / 移除歌曲 | `SetSongInPlaylistAsync()` | `dirId`、`Track`、`add` | `Task` | `await QQMusicClient.SetSongInPlaylistAsync(dirId, track, true);` |
+| 收藏 / 取消收藏 | `SetLikedAsync()` | `Track`、`liked` | `Task` | `await QQMusicClient.SetLikedAsync(track, true);` |
+
+#### 1.2 登录使用示例
+
+**QQ 扫码登录**
+
+```csharp
+using IzumiMusic.Services.QQMusic;
+
+// 1. 创建扫码登录会话
+using var login = await QqQrLogin.StartAsync();
+
+// 2. 获取二维码 PNG 图片
+byte[] qrImage = login.Image;
+
+// 3. 轮询扫码状态
+QrStatus status = await login.PollOnceAsync();
+
+// 4. 用户授权成功后，使用登录流程取得授权 code，
+//    再调用 LoginByQqCodeAsync 换取账号凭证。
+AccountSession account =
+    await QQMusicClient.LoginByQqCodeAsync(code);
+
+// 5. 保存登录状态
+QQMusicClient.SetAccount(account);
 ```
 
-| 参数 | 验证内容 |
+**微信扫码登录**
+
+```csharp
+AccountSession account =
+    await QQMusicClient.LoginByWeChatCodeAsync(code);
+
+QQMusicClient.SetAccount(account);
+```
+
+**恢复登录状态**
+
+```csharp
+// 应用启动时调用
+QQMusicClient.RestoreAccount();
+
+// 判断是否已经登录
+if (QQMusicClient.IsLoggedIn)
+{
+    var account = await QQMusicClient.QueryAccountAsync();
+}
+```
+
+#### 1.3 搜索歌曲
+
+```csharp
+using IzumiMusic.Services.QQMusic;
+using IzumiMusic.Models;
+
+// 搜索歌曲
+IReadOnlyList<Track> tracks =
+    await QQMusicClient.SearchSongsAsync(
+        query: "周杰伦",
+        limit: 20,
+        page: 1
+    );
+
+// 遍历搜索结果
+foreach (Track track in tracks)
+{
+    Console.WriteLine($"{track.Name} - {track.ArtistName}");
+}
+```
+
+分页搜索：
+
+```csharp
+// 第一页
+var page1 = await QQMusicClient.SearchSongsAsync("周杰伦", 20, 1);
+
+// 第二页
+var page2 = await QQMusicClient.SearchSongsAsync("周杰伦", 20, 2);
+```
+
+#### 1.4 获取歌曲播放地址
+
+```csharp
+using IzumiMusic.Services.QQMusic;
+
+// 获取歌曲信息
+Track? detail = await QQMusicClient.SongDetailAsync(track);
+
+if (detail is not null)
+{
+    // 获取无损音质，接口会根据账号权限自动降级
+    QQMusicClient.StreamInfo? stream =
+        await QQMusicClient.GetStreamAsync(
+            detail,
+            QQMusicClient.Quality.Lossless
+        );
+
+    if (stream is not null)
+    {
+        Console.WriteLine($"播放地址：{stream.Url}");
+        Console.WriteLine($"音频格式：{stream.Format}");
+        Console.WriteLine($"预期大小：{stream.ExpectedBytes}");
+        Console.WriteLine($"音质：{stream.QualityText}");
+    }
+}
+```
+
+支持的音质：
+
+| 枚举 | 音质 |
+|---|---|
+| `Quality.Standard` | 128K MP3 |
+| `Quality.High` | 320K MP3 |
+| `Quality.Lossless` | FLAC 无损 |
+
+#### 1.5 获取歌词
+
+```csharp
+// 获取 LRC 歌词文本
+string? lyric = await QQMusicClient.GetLyricAsync(track);
+
+if (!string.IsNullOrWhiteSpace(lyric))
+{
+    Console.WriteLine(lyric);
+}
+```
+
+#### 1.6 获取推荐与排行榜
+
+```csharp
+// 首页推荐模块
+var sections = await QQMusicClient.GetRecommendSectionsAsync(
+    page: 0,
+    size: 20
+);
+
+// 每日推荐
+var daily = await QQMusicClient.GetDailyAsync();
+
+// 为你推荐歌曲
+var forYou = await QQMusicClient.GetForYouAsync();
+
+// 首页推荐歌单
+var recommendedPlaylists =
+    await QQMusicClient.GetRecommendedPlaylistsAsync(page: 1);
+
+// 歌单广场
+var discoverPlaylists =
+    await QQMusicClient.GetDiscoverPlaylistsAsync(
+        count: 20,
+        start: 0
+    );
+
+// 排行榜歌曲
+var toplist = await QQMusicClient.GetToplistSongsAsync(
+    topid: 26,
+    limit: 60,
+    begin: 0
+);
+```
+
+获取排行榜列表：
+
+```csharp
+foreach (var item in QQMusicClient.Toplists)
+{
+    Console.WriteLine($"{item.Id} - {item.Name}");
+}
+```
+
+#### 1.7 获取个人歌单及歌曲
+
+```csharp
+// 获取当前账号的歌单
+var playlists = await QQMusicClient.GetMyPlaylistsAsync();
+
+foreach (var playlist in playlists)
+{
+    Console.WriteLine(
+        $"{playlist.Name} - {playlist.SongCount} 首"
+    );
+}
+
+// 获取指定歌单歌曲
+var songs = await QQMusicClient.GetPlaylistSongsAsync(
+    dissId: playlists[0].DissId,
+    limit: 300
+);
+
+// 获取我喜欢的歌曲
+var liked = await QQMusicClient.GetLikedAsync();
+```
+
+#### 1.8 歌单创建、修改和删除
+
+```csharp
+// 创建歌单，返回新歌单 tid
+long tid = await QQMusicClient.CreatePlaylistAsync("我的收藏");
+
+// 重命名歌单
+await QQMusicClient.RenamePlaylistAsync(
+    tid,
+    "新的歌单名称"
+);
+
+// 获取歌单元数据
+var meta = await QQMusicClient.GetPlaylistMetaAsync(dirId);
+
+// 修改简介
+await QQMusicClient.EditPlaylistAsync(
+    dirId,
+    desc: "这是我的音乐收藏"
+);
+
+// 添加歌曲
+await QQMusicClient.SetSongInPlaylistAsync(
+    dirId,
+    track,
+    add: true
+);
+
+// 移除歌曲
+await QQMusicClient.SetSongInPlaylistAsync(
+    dirId,
+    track,
+    add: false
+);
+
+// 删除歌单
+await QQMusicClient.DeletePlaylistAsync(tid);
+```
+
+修改封面：
+
+```csharp
+// 上传本地图片并设置为歌单封面
+string coverUrl = await QQMusicClient.SetPlaylistCoverAsync(
+    dirId,
+    @"C:\Images\cover.jpg"
+);
+```
+
+#### 1.9 收藏歌曲
+
+```csharp
+// 收藏歌曲
+await QQMusicClient.SetLikedAsync(track, liked: true);
+
+// 取消收藏
+await QQMusicClient.SetLikedAsync(track, liked: false);
+```
+
+#### 1.10 已购专辑
+
+```csharp
+// 获取已购数字专辑
+var albums = await QQMusicClient.GetPurchasedAlbumsAsync();
+
+foreach (var album in albums)
+{
+    Console.WriteLine($"{album.Name} - {album.Artist}");
+}
+
+// 获取指定专辑的歌曲
+if (albums.Count > 0)
+{
+    var songs = await QQMusicClient.GetAlbumSongsAsync(
+        albums[0].AlbumMid
+    );
+}
+```
+
+#### 1.11 电台播放
+
+电台页面通过应用消息系统向播放逻辑发送命令，而不是直接调用独立的电台 API。
+
+```csharp
+// 开始电台
+AppMessage.Command(PlaybackCommandKind.StartRadio);
+
+// 下一首
+AppMessage.Command(PlaybackCommandKind.Next);
+
+// 暂停 / 继续
+AppMessage.Command(PlaybackCommandKind.Toggle);
+```
+
+电台歌曲获取、队列初始化和后续补充由应用播放逻辑处理。
+
+#### 1.12 接口使用说明
+
+- `QQMusicClient` 是静态客户端，不需要创建实例。
+- `QQMusicClient.Account` 保存当前登录会话。
+- `SetAccount()` 用于设置和持久化账号。
+- `RestoreAccount()` 用于启动时恢复凭证。
+- 部分方法支持传入 `CancellationToken`。
+- 需要账号权限的方法在未登录时可能返回空集合或抛出异常。
+- QQ 音乐接口属于非公开接口，服务端调整可能导致部分功能失效。
+- 登录凭证属于敏感数据，不应公开分享。
+
+### 播放器服务
+
+播放器内部将在线流和本地文件统一接入音频播放链路在线资源通过流式缓冲读取,本地资源从文件读取,之后交由 MiniAudio 解码并输出到音频设备
+
+播放控制包括：
+
+- 播放 / 暂停、停止及切换曲目
+- 进度查询与定位
+- 音量设置
+- 随机播放和循环模式
+- 播放队列状态管理
+- 当前曲目、歌词及系统媒体信息同步
+
+### 系统媒体 API
+
+应用通过媒体会话抽象对接操作系统媒体控制目前已实现 Linux MPRIS / D-Bus 后端Windows SMTC 和 macOS Now Playing 尚未实现
+
+### 配置与本地数据
+
+配置和播放现场保存在应用数据目录中,具体位置由 .NET 的 `Environment.SpecialFolder` 按操作系统决定
+
+| 数据 | 用途 |
 | --- | --- |
-| `--rowmenu` | 曲目表右键菜单的结构，并实测菜单宽度（长专辑名不得把菜单撑宽） |
-| `--queuecheck` | 添加到播放列表 / 从播放列表移除 / 抽屉打开时滚到当前项 / 律动条随播放暂停跳动与冻住 |
-| `--skipcheck` | 一首放不出来时自动接上下一首 |
-| `--autonext <关键词>` | 正常播完自动接下一首 |
-| `--editcheck` | 本地歌从列表移除（含落盘与还原），以及设置页里按目录恢复（只动那一个目录） |
-| `--covercheck` | 歌单封面同步：临时歌单上跑一遍上传 + 写歌单 + 读回确认，跑完删掉 |
-| `--delcheck` | 删除歌单：临时歌单上跑一遍删除，确认账号、列表、选中项、本地封面映射都跟着更新 |
-| `--memcheck` | 反复切页后的封面缓存预算与页面行数 |
-| `--localcheck` | 本地目录切换、去重、侧栏高亮 |
-| `--homecheck` | 首页登录引导显隐、电台页只有一张卡（无曲目表）、耳机 / 封面按开台状态切换 |
-| `--radiocheck` | 电台无限续播 + 分批：开台只取 10 首、起播就是队列第一首，之后每轮推到队尾都能按批（≤10）补到新歌且电台模式不掉 |
-| `--infobarcheck` | 提示条行为（播放不打扰、换内容建新条、title + content） |
-| `--cachecheck` | 磁盘缓存：选「不缓存」时什么都不写、写入能读回、超上限按最旧淘汰、换目录会搬家、清空清得干净（全程在临时目录里跑） |
-| `--notifycheck` | 系统媒体卡：总线名与自省、音量属性往返、播放后 Metadata（标题 / artUrl）与 PlaybackStatus、`CanGoNext` 变 true 且**真的广播了** `PropertiesChanged`（后台跑 `busctl monitor` 抓信号，只读属性抓不到这个坑）、系统 `Next` / `Previous` 能真的换歌、`PlayPause` 能暂停播放器（外部用 `busctl` 当另一个客户端；先比 PID，防止被另一个实例占着名字蒙混过关） |
-| `--singlecheck` | 单实例闸门（第二份被挡下并转发激活请求）与桌面条目自动安装（Exec 指向当前二进制、图标落盘、内容没变不重写）；桌面条目写进临时目录，不碰真实的 `~/.local/share` |
-| `--volumecheck` | 音量整数 0–100 全链路（VM / 滑块 / 配置 / 夹取） |
-| `--gradientcheck` | 换主题色后首页 / 日推渐变同步 |
-| `--closecheck` | 关闭行为：默认收托盘、两个方向判定、下拉初值 |
-| `--exitcheck` | 选「退出程序」后点 ✕ 能真正结束进程 |
-| `--lyricsposcheck` | 桌面歌词关窗记住位置（当前与代码里的临时短路不一致，见下） |
-| `--seekcheck <歌名>` / `--stress` / `--steps` | 定位、连续切歌、上一首 / 下一首高亮 |
-| `--shot <png> [--page <页>] [--queue]` | 截图（隐藏的重绘入口，用于回归比对）；`IZUMI_SHOT_SWITCH=<页>` 播完再切页、`IZUMI_SHOT_FOCUS=<分组>` 把某张卡滚到眼前 |
+| `settings.json` | 主题、音质、音量、歌词、窗口行为、本地目录和缓存设置 |
+| `session.json` | QQ 音乐登录凭证 |
+| `playback.json` | 最近一次播放队列及播放进度 |
+| `login.log` | 扫码登录排查日志 |
+| `Cache/` | 封面和音频磁盘缓存 |
 
-这些自检都不写用户的真实数据：会改配置的那几个（`--editcheck`、`--covercheck`、`--closecheck`、`--lyricsposcheck` 等）跑完会把 `settings.json` 按字节还原；`--covercheck` 还会自建一个临时歌单，结束时删掉。
+常见路径：
 
----
+| 平台 | 配置目录 | 缓存目录 |
+| --- | --- | --- |
+| Windows | `%APPDATA%\\IzumiMusic\\` | `%LOCALAPPDATA%\\IzumiMusic\\Cache\\` |
+| Linux | 通常为 `~/.config/IzumiMusic/` | 通常为 `~/.local/share/IzumiMusic/Cache/` |
 
-## 已知限制
+请勿公开分享登录凭证或包含敏感请求信息的日志
 
-- **歌单封面会同步到账号**：本地选图后先走 `FileSystem/PutImage` 传成图片，再用 `PlaylistBaseWrite/EditPlaylist` 写进歌单，所以换台设备登录也能看到；本机另外存一份映射，重开不用重新下载。
-- **换封面走的是网页端那套接口**：`EditPlaylist` 的 `mask` 是字段位图，改一项要整组字段回写，代码里先读一次歌单现状再覆盖，避免把名字/简介/公开性清空。
-- **私有接口**：在线部分依赖 QQ 音乐的非公开接口，接口变动时可能失效；这类问题通常表现为列表空、取不到播放地址。
-- **桌面歌词位置记忆暂时关闭**：`DesktopLyricsWindow.RestorePosition()` 目前直接落到「顶部居中」，拖动也在 `OnFramePointerPressed` 里用 TODO 关掉了——代码里是刻意短路，不是忘了接线；想恢复「记住最后位置 + 可拖动」把那段 `return` 去掉即可。
-- **桌面歌词窗口不适合多显示器频繁切换**：旧坐标落在屏幕外时会退回居中，不会把窗口丢在看不见的地方。
-- **系统媒体卡目前只有 Linux**：走的是 MPRIS，Windows（SMTC）和 macOS（Now Playing）还没接；`NowPlayingBridge` 那层已经按平台无关写了，补后端就行。另外 Linux 上要有会话总线（纯 SSH 里没有），没有时安静地不显示，不影响播放。媒体卡上的应用名和图标来自 `.desktop` 条目，程序启动时会自动写一份，不用手动处理。
+## 开发与 Debug
 
----
+### 环境要求
 
-## 致谢
+- .NET 10 SDK
+- Git
+- IzumiUI 源码仓库
+- 在线功能自检需要可访问 QQ 音乐的网络环境；涉及账号功能时还需要有效登录状态
 
-- UI 框架：[Avalonia](https://avaloniaui.net/)
-- 控件与主题：[IzumiUI](../IzumiUI)
-- 音频解码：[MiniAudio](https://github.com/mackron/miniaudio)（Hexa.NET 绑定）
+当前项目通过相对路径引用 IzumiUI：
+
+```text
+../IzumiUI/src/IzumiUI/IzumiUI.csproj
+../IzumiUI/src/IzumiUI.Fonts/IzumiUI.Fonts.csproj
+```
+
+建议将两个仓库放在同一个父目录下：
+
+```text
+Projects/
+├── IzumiMusic/
+└── IzumiUI/
+```
+
+### 获取源码与启动 Debug 版本
+
+```bash
+git clone --branch dev https://github.com/IzumiPL/IzumiMusic.git
+git clone https://github.com/IzumiPL/IzumiUI.git
+
+cd IzumiMusic
+
+dotnet restore
+dotnet build -c Debug
+dotnet run
+```
+
+如果使用 Rider 或 Visual Studio,选择 Debug 配置启动即可Debug 专用命令行参数通过应用启动参数传入
+
+### Debug 命令行参数
+
+以下工具用于接口验证、播放回归、页面截图及运行状态检查命令需要在仓库根目录执行：
+
+```bash
+# 搜索指定关键词并验证歌曲播放链路
+dotnet run -c Debug -- --selftest "歌曲关键词"
+
+# 截取首页
+dotnet run -c Debug -- --shot ./shot.png --page home
+
+# 执行播放现场检查
+dotnet run -c Debug -- --playbackcheck
+```
+
+参数说明：
+
+| 参数 | 用途 |
+| --- | --- |
+| `--selftest <关键词>` | 搜索歌曲、获取播放地址并验证音频解码链路 |
+| `--shot <png>` | 输出界面截图 |
+| `--page <页面>` | 指定截图页面 |
+| `--queue` | 截图时展开播放队列 |
+| `--radio` | 截图前启动电台 |
+| `--lyrics` | 截取歌词页面 |
+| `--desktop-lyrics` | 同时渲染桌面歌词窗口 |
+| `--island` | 截图改成渲染播放岛：先播一首把队列填上，等歌词唱到第一句，再点列表键展开并真弹一次行右键菜单（另存一张 `<png>.collapsed.png` 收起态） |
+| `--rowmenu` | 检查曲目右键菜单（含播放岛队列行的三项：添加到我喜欢 / 添加到 / 从播放列表移除） |
+| `--queuecheck` | 检查播放队列行为 |
+| `--settingscheck` | 检查设置保存与恢复 |
+| `--playbackcheck` | 检查播放现场持久化 |
+| `--cachecheck` | 检查磁盘缓存读写、淘汰和迁移 |
+| `--localcheck` | 检查多目录本地音乐 |
+| `--memcheck` | 检查缓存预算与闲置释放 |
+| `--seekcheck <关键词>` | 检查播放定位 |
+| `--autonext <关键词>` | 检查播放结束后的自动下一首 |
+| `--stress <关键词>` | 播放稳定性压力检查 |
+| `--notifycheck` | 检查 Linux MPRIS 媒体会话 |
+| `--singlecheck` | 检查单实例与桌面条目安装 |
+
+页面截图时,`--page` 用于指定目标页面；其他参数可以组合使用,以便复现播放队列、歌词或菜单等界面状态具体可用页面名称及参数组合以当前 `dev` 分支的 Debug 实现为准
+
+**注意：** 自检参数并不全部是只读操作部分测试可能访问 QQ 音乐账号、获取播放资源或执行歌单写入验证运行前请检查对应测试逻辑；不要直接在重要账号或真实歌单上执行可能修改数据的测试
+
+### 发布构建
+
+```bash
+# Windows x64
+dotnet publish -c Release -r win-x64
+
+# Linux x64
+dotnet publish -c Release -r linux-x64
+```
+
+Release 配置启用了裁剪及 Native AOT 相关选项Native AOT 发布需要目标平台对应的原生编译工具链,建议在目标操作系统或匹配的构建环境中执行
+
+### Linux 桌面集成
+
+项目提供桌面条目安装脚本：
+
+```bash
+# 安装到当前用户
+./Packaging/install-desktop.sh
+
+# 指定 XDG 数据目录
+./Packaging/install-desktop.sh ~/.local/share
+
+# 系统级安装
+sudo ./Packaging/install-desktop.sh /usr/local/share
+
+# 指定应用可执行文件路径
+./Packaging/install-desktop.sh ~/.local/share /absolute/path/to/IzumiMusic
+```
+
+脚本用于安装 `.desktop` 文件和应用图标桌面环境可能需要刷新应用索引或重新登录后显示更新内容
+
+## 常见问题
+
+### 搜索或在线歌曲无法播放
+
+- 检查网络是否能够访问 QQ 音乐服务
+- 确认账号登录状态是否有效
+- 尝试切换到账号有权限使用的音质
+- 播放地址可能过期,重新选择歌曲获取新的播放资源
+- 如果近期 QQ 音乐接口发生变化,在线功能可能暂时不可用
+
+### 扫描到本地歌曲但无法播放
+
+扫描扩展名只代表文件会进入扫描流程,不保证所有编码都可解码请确认文件编码格式及当前平台音频输出环境
+
+### Linux 没有系统媒体控制
+
+确认当前桌面会话存在 D-Bus session bus,并检查桌面环境是否支持 MPRIS没有会话总线时应用会跳过 MPRIS 初始化
+
+### 全局快捷键没有响应
+
+检查快捷键是否被桌面环境或其他应用占用,并确认当前系统允许应用注册全局快捷键
+
+### 桌面歌词位置或拖动异常
+
+桌面歌词位置会在启动时恢复；如果保存的位置不在当前屏幕可见范围内,会尝试回退到可见区域当前分支的拖动交互尚未完整启用
+
+## 平台支持说明
+
+| 平台 | 播放与界面 | 平台功能 |
+| --- | --- | --- |
+| Windows | Avalonia 桌面界面及 MiniAudio 播放 | 系统托盘、全局快捷键、桌面歌词窗口、鼠标穿透 / 锁定 |
+| Linux | Avalonia 桌面界面及 MiniAudio 播放 | MPRIS / D-Bus、XDG 桌面条目 |
+| macOS | 尚未作为当前分支的已验证目标 | 未实现 macOS Now Playing |
+
+## 许可证
+
+本项目使用 [GNU General Public License v3.0](LICENSE)

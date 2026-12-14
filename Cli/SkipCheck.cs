@@ -52,7 +52,7 @@ public static class SkipCheck
             }
         }
 
-        Console.WriteLine($"超时: 仍是「{vm.NowPlayingTitle}」, 状态 {vm.Status}");
+        Console.WriteLine($"超时: 仍是「{vm.NowPlayingTitle}」, 在放={vm.IsPlaying}");
         return 2;
     }
 }

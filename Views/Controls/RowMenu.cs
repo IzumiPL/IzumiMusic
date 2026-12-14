@@ -67,6 +67,13 @@ internal static class RowMenu
             return Task.CompletedTask;
         });
 
+    public static MenuItem DangerItem(string text, Action action) =>
+        DangerItem(text, () =>
+        {
+            action();
+            return Task.CompletedTask;
+        });
+
     /// <summary>一项点不动的菜单(灰的), 用来说明「为什么没有」。</summary>
     public static MenuItem Disabled(string text) => new()
     {

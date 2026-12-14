@@ -4,8 +4,11 @@ using System.Linq;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using IzumiMusic.Messaging;
 using IzumiMusic.Models;
+using IzumiMusic.Services;
 using IzumiMusic.Services.QQMusic;
+using IzumiMusic.Services.Runtime;
 
 namespace IzumiMusic.ViewModels.Pages;
 
@@ -24,7 +27,7 @@ public sealed partial class PurchasedPageViewModel : PageViewModel
 {
     private bool _albumsLoaded;
 
-    public PurchasedPageViewModel(MainViewModel shell) : base(shell)
+    public PurchasedPageViewModel()
     {
     }
 
@@ -42,6 +45,9 @@ public sealed partial class PurchasedPageViewModel : PageViewModel
     public ObservableCollection<AlbumCard> Albums { get; } = [];
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsSongTab))]
+    [NotifyPropertyChangedFor(nameof(Subtitle))]
+    [NotifyPropertyChangedFor(nameof(AlbumEmptyVisible))]
     public partial bool IsAlbumTab { get; set; }
 
     public bool IsSongTab => !IsAlbumTab;
@@ -68,13 +74,6 @@ public sealed partial class PurchasedPageViewModel : PageViewModel
         }
     }
 
-    partial void OnIsAlbumTabChanged(bool value)
-    {
-        OnPropertyChanged(nameof(IsSongTab));
-        OnPropertyChanged(nameof(Subtitle));
-        OnPropertyChanged(nameof(AlbumEmptyVisible));
-    }
-
     public override async Task LoadAsync(bool force = false)
     {
         if (Loaded && !force)
@@ -82,7 +81,7 @@ public sealed partial class PurchasedPageViewModel : PageViewModel
 
         EmptyText = "这个账号还没有买过数字单曲";
 
-        if (!Shell.IsLoggedIn)
+        if (!IsLoggedIn)
         {
             Albums.Clear();
             OnPropertyChanged(nameof(HasAlbums));
@@ -101,7 +100,7 @@ public sealed partial class PurchasedPageViewModel : PageViewModel
         if (_albumsLoaded && !force)
             return;
 
-        if (!Shell.IsLoggedIn)
+        if (!IsLoggedIn)
             return;
 
         IsBusy = true;
@@ -128,6 +127,24 @@ public sealed partial class PurchasedPageViewModel : PageViewModel
         }
     }
 
+    // ---------------------------------------------------------------- 闲置释放
+
+    /// <summary>专辑卡片也是数据：曲目表空着不代表这一页没东西可放。</summary>
+    protected override bool HasCachedData => Loaded || _albumsLoaded || Albums.Count > 0;
+
+    /// <summary>
+    /// 闲置释放：专辑卡片（每张一个封面）扔掉，连同「专辑已加载」的标记，
+    /// 下次切回来重新读一遍。已购单曲的曲目行由基类清。
+    /// </summary>
+    protected override void ReleasePageData()
+    {
+        Albums.Clear();
+        _albumsLoaded = false;
+
+        OnPropertyChanged(nameof(HasAlbums));
+        OnPropertyChanged(nameof(AlbumEmptyVisible));
+    }
+
     /// <summary>点专辑卡片：整张读下来直接播，队列就是这张专辑。</summary>
     [RelayCommand]
     private async Task PlayAlbumAsync(AlbumCard? card)
@@ -135,25 +152,26 @@ public sealed partial class PurchasedPageViewModel : PageViewModel
         if (card is null)
             return;
 
-        Shell.SetStatus($"正在读取专辑「{card.Name}」…");
+        // 过程提示写自己的状态就够了（页头 / 加载遮罩会显示），不弹条、也不打扰别处。
+        Status = $"正在读取专辑「{card.Name}」…";
         try
         {
             var tracks = await QQMusicClient.GetAlbumSongsAsync(card.Info.AlbumMid);
             if (tracks.Count == 0)
             {
-                Shell.SayWarn("这张专辑读不到曲目，可能已经下架");
+                InfoBarService.Warn("这张专辑读不到曲目，可能已经下架");
                 return;
             }
 
-            var rows = tracks.Select((t, i) => new TrackRow(i + 1, t) { IsLiked = Shell.IsLiked(t.Mid) })
+            var rows = tracks.Select((t, i) => new TrackRow(i + 1, t) { IsLiked = LikedCatalog.Current.IsLiked(t.Mid) })
                 .ToList();
 
-            await Shell.PlayListAsync(rows);
-            Shell.SetStatus($"正在播放专辑「{card.Name}」（{rows.Count} 首）");
+            AppMessage.PlayList(rows);
+            Status = $"正在播放专辑「{card.Name}」（{rows.Count} 首）";
         }
         catch (Exception ex)
         {
-            Shell.SayError($"读取专辑失败：{ex.Message}");
+            InfoBarService.Error($"读取专辑失败：{ex.Message}");
         }
     }
 }

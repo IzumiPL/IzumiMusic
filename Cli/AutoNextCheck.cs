@@ -65,15 +65,11 @@ public static class AutoNextCheck
                 return 0;
             }
 
-            if (vm.Status.Contains("中断", StringComparison.Ordinal) ||
-                vm.Status.Contains("失败", StringComparison.Ordinal))
-            {
-                Console.WriteLine($"播放异常，未到曲尾：{vm.Status}（位置 {vm.PositionText}）");
-                return 2;
-            }
+            // 播放流程不再把「中断 / 失败」写进 Status，所以这里只认「换歌」和超时；
+            // 真失败时 Playing 会一直是 false，超时那条会把现场打出来。
         }
 
-        Console.WriteLine($"超时：仍是「{vm.NowPlayingTitle}」，位置 {vm.PositionText}，状态 {vm.Status}");
+        Console.WriteLine($"超时：仍是「{vm.NowPlayingTitle}」，位置 {vm.PositionText}，在放={vm.IsPlaying}");
         return 3;
     }
 

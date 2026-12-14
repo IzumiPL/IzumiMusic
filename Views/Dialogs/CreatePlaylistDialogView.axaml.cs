@@ -3,14 +3,15 @@ using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
+using IzumiMusic.Messaging;
 using IzumiMusic.Services;
-using IzumiMusic.ViewModels;
 
 namespace IzumiMusic.Views.Dialogs;
 
 /// <summary>
-/// 新建歌单表单。文字输入和创建逻辑在 MainViewModel 上, 这里多管一件事:
+/// 新建歌单表单。文字输入和创建逻辑在外壳上, 这里多管一件事:
 /// 选封面要 <see cref="TopLevel.StorageProvider"/>, ViewModel 拿不到。
+/// 选好之后发一条消息，不持有外壳。
 /// </summary>
 public partial class CreatePlaylistDialogView : UserControl
 {
@@ -22,11 +23,9 @@ public partial class CreatePlaylistDialogView : UserControl
         InitializeComponent();
     }
 
-    private MainViewModel? Vm => DataContext as MainViewModel;
-
     private async void OnPickCoverClick(object? sender, RoutedEventArgs e)
     {
-        if (_picking || Vm is not { } vm)
+        if (_picking)
             return;
 
         var provider = TopLevel.GetTopLevel(this)?.StorageProvider;
@@ -57,7 +56,7 @@ public partial class CreatePlaylistDialogView : UserControl
                 return;
             }
 
-            vm.SetNewPlaylistCover(bitmap, path);
+            AppMessage.Send(new NewPlaylistCoverMessage(bitmap, path));
         }
         catch (TaskCanceledException)
         {
@@ -69,5 +68,6 @@ public partial class CreatePlaylistDialogView : UserControl
         }
     }
 
-    private void OnClearCoverClick(object? sender, RoutedEventArgs e) => Vm?.ClearNewPlaylistCover();
+    private void OnClearCoverClick(object? sender, RoutedEventArgs e)
+        => AppMessage.Send(new ClearNewPlaylistCoverMessage());
 }

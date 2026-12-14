@@ -5,9 +5,11 @@ using System.Threading.Tasks;
 using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using IzumiMusic.Messaging;
 using IzumiMusic.Models;
 using IzumiMusic.Services;
 using IzumiMusic.Services.QQMusic;
+using IzumiMusic.Services.Runtime;
 
 namespace IzumiMusic.ViewModels.Pages;
 
@@ -20,8 +22,11 @@ namespace IzumiMusic.ViewModels.Pages;
 /// </summary>
 public sealed partial class DailyPageViewModel : PageViewModel
 {
-    public DailyPageViewModel(MainViewModel shell) : base(shell)
+    public DailyPageViewModel()
     {
+        // 首页那张大卡要借这张封面，但不该认识日推页。
+        // 首页发一条请求，这里取好之后写进 DailyHighlight，双方只看共享状态。
+        AppMessage.Handle<DailyHighlightRequestMessage>(this, m => { _ = EnsureHeroCoverAsync(); });
     }
 
     public override MusicPage Kind => MusicPage.Daily;
@@ -63,11 +68,13 @@ public sealed partial class DailyPageViewModel : PageViewModel
 
     /// <summary>抬头右侧的大封面：取当天第一首的封面。</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasHeroCover))]
     public partial Bitmap? HeroCover { get; set; }
 
     public bool HasHeroCover => HeroCover is not null;
 
-    partial void OnHeroCoverChanged(Bitmap? value) => OnPropertyChanged(nameof(HasHeroCover));
+    partial void OnHeroCoverChanged(Bitmap? value)
+        => DailyHighlight.Current.Publish(value, Tracks.Count);
 
     // ---------------------------------------------------------------- 加载
 
@@ -78,7 +85,7 @@ public sealed partial class DailyPageViewModel : PageViewModel
 
         EmptyText = "今天没有取到推荐，稍后再刷新";
 
-        if (Shell.IsLoggedIn)
+        if (IsLoggedIn)
         {
             await LoadTracksAsync("正在准备今天的 30 首…", QQMusicClient.GetDailyAsync);
             await LoadHeroCoverAsync();
@@ -100,7 +107,7 @@ public sealed partial class DailyPageViewModel : PageViewModel
     ///
     /// 首页那张「每日推荐」大卡右侧用的就是这张图（今天第一首的封面），
     /// 但用户没点进日推页时它根本没人拉，卡片只能挂个音符。所以首页加载时
-    /// 顺手把日推也读一遍：曲目表已经在就只补图，否则静默读一次
+    /// 请这一页顺手把日推也读一遍：曲目表已经在就只补图，否则静默读一次
     /// （30 首也一起预取好，点进来立刻就有内容）。
     ///
     /// 这里刻意不走 <see cref="LoadAsync"/>：那是「用户在日推页点刷新」的入口，
@@ -116,7 +123,7 @@ public sealed partial class DailyPageViewModel : PageViewModel
             if (Tracks.Count == 0)
             {
                 // 日推要账号，未登录时首页那张卡本来也点不进去，别白发请求。
-                if (!Shell.IsLoggedIn)
+                if (!IsLoggedIn)
                     return;
 
                 var tracks = await QQMusicClient.GetDailyAsync(ct);
@@ -129,7 +136,11 @@ public sealed partial class DailyPageViewModel : PageViewModel
             }
 
             var url = Tracks.FirstOrDefault()?.Track.CoverUrl;
-            HeroCover = await RemoteImage.LoadAsync(url, RemoteImage.HeroWidth, ct);
+            var bitmap = await RemoteImage.LoadAsync(url, RemoteImage.HeroWidth, ct);
+
+            // 赋值之前再确认一次：等待期间可能已经切到另一天 / 被刷新取代。
+            if (!ct.IsCancellationRequested && bitmap is not null)
+                HeroCover = bitmap;
         }
         catch (OperationCanceledException)
         {
@@ -145,19 +156,18 @@ public sealed partial class DailyPageViewModel : PageViewModel
     {
         OnPropertyChanged(nameof(HeroBlurb));
         OnPropertyChanged(nameof(HeroMeta));
+
+        // 曲目换了，首页卡上的「挑了 N 首」也要跟着改。
+        DailyHighlight.Current.Publish(HeroCover, Tracks.Count);
     }
 
     // ---------------------------------------------------------------- 动作
 
-    [RelayCommand]
-    private Task PlayAllAsync()
-        => Tracks.Count == 0 ? Task.CompletedTask : Shell.PlayCommand.ExecuteAsync(Tracks[0]);
-
     /// <summary>「换一批」在有账号时等于重新拉一次日推；接口没刷新时结果不变，这是服务端的节奏。</summary>
     [RelayCommand]
-    private Task RefreshDailyAsync() => LoadAsync(force: true);
+    private Task RefreshDaily() => LoadAsync(force: true);
 
     /// <summary>没登录时抬头上的按钮改成登录入口。</summary>
     [RelayCommand]
-    private void OpenLogin() => Shell.OpenLoginCommand.Execute(null);
+    private void OpenLoginFromHero() => AppMessage.Send(new LoginRequestMessage());
 }

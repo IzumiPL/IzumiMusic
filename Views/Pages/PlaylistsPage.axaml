@@ -20,13 +20,16 @@
 
       <ctl:PageHeader Grid.Row="0" IsVisible="{Binding !HasSelectedPlaylist}" />
 
-      <Border
+      <!-- <Border
         Classes="card"
         Grid.Row="1"
         IsVisible="{Binding HasSelectedPlaylist}"
         Margin="0,0,0,14"
-        Padding="18,16">
-        <Grid ColumnDefinitions="Auto,*">
+        Padding="18,16"> -->
+        <Grid ColumnDefinitions="Auto,*" IsVisible="{Binding HasSelectedPlaylist}"
+          Grid.Row="1"
+Margin="0 0 0 24"
+          >
 
           <!--  封面。没有图时露出占位音符，不留一个空洞。  -->
           <Border
@@ -34,8 +37,8 @@
             ClipToBounds="True"
             CornerRadius="12"
             Grid.Column="0"
-            Height="148"
-            Width="148">
+            Height="168"
+            Width="168">
             <Panel>
               <ui:Icon
                 Foreground="{DynamicResource ForegroundTertiaryBrush}"
@@ -99,7 +102,7 @@
 
               <ui:PushButton
                 Classes="primary round"
-                Command="{Binding Shell.PlayAllCommand}"
+                Command="{Binding PlayAllCommand}"
                 Content="播放全部"
                 Height="36"
                 IconHeight="12"
@@ -110,7 +113,7 @@
 
               <Button
                 Classes="pill"
-                Command="{Binding Shell.ShufflePlayCommand}"
+                Command="{Binding ShufflePlayCommand}"
                 CornerRadius="99"
                 Height="36"
                 Padding="18,8"
@@ -167,7 +170,7 @@
             </StackPanel>
           </StackPanel>
         </Grid>
-      </Border>
+      <!-- </Border> -->
 
       <ctl:TrackList Grid.Row="2" Margin="0,0,0,10" />
     </Grid>

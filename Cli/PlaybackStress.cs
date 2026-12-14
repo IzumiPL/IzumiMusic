@@ -67,15 +67,13 @@ public static class PlaybackStress
     private static bool Judge(MainViewModel vm, out string detail)
     {
         var position = vm.PositionText;
-        var status = vm.Status;
         var advanced = position != "0:00";
 
-        var bad = !advanced
-                  || status.Contains("中断", StringComparison.Ordinal)
-                  || status.Contains("失败", StringComparison.Ordinal)
-                  || status.Contains("播完了", StringComparison.Ordinal);
+        // 播放流程不再往 Status 写「中断 / 失败 / 播完了」，这里只认「真的走起来了」：
+        // 位置还钉在 0:00 就说明这一首没放起来（连点 / 快速切歌之后最常见）。
+        var bad = !advanced;
 
-        detail = $"{position,-6} {status}";
+        detail = $"{position,-6} 在放={vm.IsPlaying}";
         return !bad;
     }
 

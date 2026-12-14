@@ -15,6 +15,16 @@
         <Folder Include="Utils\" />
     </ItemGroup>
 
+    <!--
+        自检 / 截图 / 接口探针整个 Cli 目录只在 Debug 里参与编译。
+        Release 和发布包（PublishAot 默认走 Release）里这些文件根本不存在：
+        程序只有一个入口，没有任何能改本机配置、往账号写歌单、绕过单实例闸门的隐藏开关。
+        对应的调用点在 Program.cs / App.axaml.cs 里也用 #if DEBUG 包着。
+    -->
+    <ItemGroup Condition="'$(Configuration)' != 'Debug'">
+        <Compile Remove="Cli/**/*.cs" />
+    </ItemGroup>
+
     <PropertyGroup>
         <PublishAot>true</PublishAot>
         <!-- 裁剪未使用的程序集，减小发布体积 -->

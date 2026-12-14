@@ -4,9 +4,10 @@ using System.Threading.Tasks;
 using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using IzumiMusic.Models;
+using IzumiMusic.Messaging;
 using IzumiMusic.Services;
 using IzumiMusic.Services.QQMusic;
+using IzumiMusic.Services.Runtime;
 
 namespace IzumiMusic.ViewModels;
 
@@ -27,14 +28,13 @@ public partial class MainViewModel
     public partial string NewPlaylistName { get; set; } = "";
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasPlaylistError))]
     public partial string PlaylistError { get; set; } = "";
 
     [ObservableProperty]
     public partial bool IsCreatingPlaylist { get; set; }
 
     public bool HasPlaylistError => PlaylistError.Length > 0;
-
-    partial void OnPlaylistErrorChanged(string value) => OnPropertyChanged(nameof(HasPlaylistError));
 
     /// <summary>
     /// 新建歌单时挑的那张封面。
@@ -72,7 +72,7 @@ public partial class MainViewModel
     {
         if (!IsLoggedIn)
         {
-            SayWarn("登录后才能新建歌单");
+            InfoBarService.Warn("登录后才能新建歌单");
             return;
         }
 
@@ -80,6 +80,7 @@ public partial class MainViewModel
         PlaylistError = "";
         ClearNewPlaylistCover();
         IsAddPlaylistOpen = true;
+        AppMessage.OpenDialog(DialogKind.CreatePlaylist);
     }
 
     [RelayCommand]
@@ -87,6 +88,7 @@ public partial class MainViewModel
     {
         IsAddPlaylistOpen = false;
         IsCreatingPlaylist = false;
+        AppMessage.CloseDialog(DialogKind.CreatePlaylist);
     }
 
     [RelayCommand]
@@ -115,13 +117,9 @@ public partial class MainViewModel
 
             // 这里不自己关对话框：窗口那一侧看到没有错误就让 ActionDialog 正常关闭，
             // 两条路各自只做一件事，免得同一个弹窗被关两次。
-            await PlaylistsPage.LoadAsync(force: true);
+            AppMessage.Send(new PlaylistReloadRequestMessage(tid, Force: true));
 
-            var created = Playlists.FirstOrDefault(p => p.Brief.DissId == tid);
-            if (created is not null)
-                await PlaylistsPage.SelectPlaylistCommand.ExecuteAsync(created);
-
-            SaySuccess($"已创建歌单「{name}」");
+            InfoBarService.Success($"已创建歌单「{name}」");
         }
         catch (Exception ex)
         {
@@ -149,7 +147,7 @@ public partial class MainViewModel
         }
         catch (Exception ex)
         {
-            SayWarn($"歌单建好了, 封面没同步上去: {ex.Message}");
+            InfoBarService.Warn($"歌单建好了, 封面没同步上去: {ex.Message}");
         }
 
         AppSettings.Current.SetPlaylistCover(tid, path);
@@ -164,6 +162,7 @@ public partial class MainViewModel
     public partial string RenameText { get; set; } = "";
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasRenameError))]
     public partial string RenameError { get; set; } = "";
 
     [ObservableProperty]
@@ -171,9 +170,7 @@ public partial class MainViewModel
 
     public bool HasRenameError => RenameError.Length > 0;
 
-    public string RenameTitle => $"重命名「{PlaylistsPage.SelectedPlaylist?.Name}」";
-
-    partial void OnRenameErrorChanged(string value) => OnPropertyChanged(nameof(HasRenameError));
+    public string RenameTitle => $"重命名「{PlaylistCatalog.Current.Selected?.Name}」";
 
     partial void OnIsRenameOpenChanged(bool value)
     {
@@ -185,21 +182,22 @@ public partial class MainViewModel
     [RelayCommand]
     private void OpenRename()
     {
-        if (PlaylistsPage.SelectedPlaylist is not { } playlist)
+        if (PlaylistCatalog.Current.Selected is not { } playlist)
         {
-            SayWarn("先选一个歌单");
+            InfoBarService.Warn("先选一个歌单");
             return;
         }
 
         if (playlist.IsFavorite)
         {
-            SayWarn("「我喜欢」是内置歌单，改不了名字");
+            InfoBarService.Warn("「我喜欢」是内置歌单，改不了名字");
             return;
         }
 
         RenameText = playlist.Name;
         RenameError = "";
         IsRenameOpen = true;
+        AppMessage.OpenDialog(DialogKind.RenamePlaylist, RenameTitle);
     }
 
     [RelayCommand]
@@ -207,12 +205,13 @@ public partial class MainViewModel
     {
         IsRenameOpen = false;
         IsRenaming = false;
+        AppMessage.CloseDialog(DialogKind.RenamePlaylist);
     }
 
     [RelayCommand]
     private async Task RenameAsync()
     {
-        if (IsRenaming || PlaylistsPage.SelectedPlaylist is not { } playlist)
+        if (IsRenaming || PlaylistCatalog.Current.Selected is not { } playlist)
             return;
 
         var name = RenameText.Trim();
@@ -230,8 +229,8 @@ public partial class MainViewModel
         try
         {
             await QQMusicClient.RenamePlaylistAsync(playlist.Brief.DissId, name);
-            PlaylistsPage.ApplyRename(playlist, name);
-            SaySuccess($"已改名为「{name}」");
+            AppMessage.Send(new PlaylistRenamedMessage(playlist, name));
+            InfoBarService.Success($"已改名为「{name}」");
         }
         catch (Exception ex)
         {

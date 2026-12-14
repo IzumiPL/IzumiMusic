@@ -1,7 +1,6 @@
 using System;
 using System.IO;
 using System.Text.Json;
-using IzumiMusic.Services;
 
 namespace IzumiMusic.Services.QQMusic;
 

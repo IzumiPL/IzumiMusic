@@ -1,7 +1,9 @@
 using System.Collections.ObjectModel;
+using System.Linq;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using IzumiMusic.Messaging;
 using IzumiMusic.Models;
 using IzumiMusic.Services.QQMusic;
 
@@ -13,9 +15,20 @@ namespace IzumiMusic.ViewModels.Pages;
 /// 一张榜通常上百首，接口支持 <c>song_begin</c> + <c>song_num</c>，
 /// 所以先取 50 首，滚到底再挪起点取下一段——不一次性把整张榜拉下来。
 /// </summary>
-public sealed partial class ToplistPageViewModel(MainViewModel shell) : PageViewModel(shell)
+public sealed partial class ToplistPageViewModel : PageViewModel
 {
     private const int PageSize = 50;
+
+    public ToplistPageViewModel()
+    {
+        // 首页的榜单卡片只发一条「选中这张榜」，不用认识这一页。
+        AppMessage.Handle<ToplistSelectRequestMessage>(this, message =>
+        {
+            var row = Toplists.FirstOrDefault(item => item.Entry.Id == message.TopId);
+            if (row is not null)
+                _ = SelectToplistAsync(row);
+        });
+    }
 
     /// <summary>当前正在看的榜。翻页要按它的 topid 去取，不能看 SelectedToplist 有没有被换掉。</summary>
     private ToplistRow? _activeRow;

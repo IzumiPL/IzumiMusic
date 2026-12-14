@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using IzumiMusic.Models;
+using IzumiMusic.Services;
 using IzumiMusic.Services.QQMusic;
 
 namespace IzumiMusic.ViewModels;
@@ -50,11 +51,12 @@ public partial class MainViewModel
 
     /// <summary>电台模式开着的时候，播到队尾会自动续，而不是回绕到第一首。</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(RadioTip))]
     public partial bool IsRadioMode { get; set; }
 
-    partial void OnIsRadioModeChanged(bool value) => OnPropertyChanged(nameof(RadioTip));
-
     public string RadioTip => IsRadioMode ? "无限电台" : "";
+
+    partial void OnIsRadioModeChanged(bool value) => PublishPlayback();
 
     /// <summary>从电台页「开始收听」：取第一批 10 首直接开播。</summary>
     public async Task StartRadioAsync()
@@ -63,7 +65,7 @@ public partial class MainViewModel
         _radioBuffer.Clear();
         _radioPage = 0;
 
-        Say("正在按你的口味排歌…");
+        InfoBarService.Info("正在按你的口味排歌…");
 
         var batch = await TakeRadioBatchAsync(RadioBatchSize);
 
@@ -77,7 +79,7 @@ public partial class MainViewModel
         if (batch.Count == 0)
         {
             IsRadioMode = false;
-            SayWarn("没拿到推荐，换个时间再试");
+            InfoBarService.Warn("没拿到推荐，换个时间再试");
             return;
         }
 
@@ -102,7 +104,7 @@ public partial class MainViewModel
         SyncQueueView();
 
         IsRadioMode = true;
-        Say($"电台已开：先放这 {rows.Count} 首，听完自动续");
+        InfoBarService.Info($"电台已开：先放这 {rows.Count} 首，听完自动续");
 
         await PlayCoreAsync(rows[0], rebuildQueue: false);
     }
@@ -224,13 +226,8 @@ public partial class MainViewModel
                 TakeFromBuffer(batch, RadioBatchSize);
             }
 
-            var added = Append(batch);
-
-            // 自动续播是后台自己发生的事，别弹条打断视线（状态里记一笔给自检看）。
-            if (added > 0)
-                SetStatus($"电台续了 {added} 首");
-
-            return added;
+            // 自动续播是后台自己发生的事，别弹条打断视线。
+            return Append(batch);
         }
         finally
         {
@@ -295,8 +292,7 @@ public partial class MainViewModel
         }
 
         // 一次补不到就把电台关掉是不对的：关掉之后它再也不会自己响，
-        // 用户看到的就是「电台放完这一批就没了」。留个状态，过几秒再试一次。
-        SetStatus("电台正在找下一首…");
+        // 用户看到的就是「电台放完这一批就没了」。歇几秒再试一次。
         await Task.Delay(TimeSpan.FromSeconds(6));
 
         if (!IsRadioMode)
@@ -312,7 +308,7 @@ public partial class MainViewModel
         }
 
         // 电台还开着，只是这一轮没接上：下次点「下一首」或再播完一首还会继续试。
-        SayWarn("网络好像不太顺，电台暂时接不上，稍后点「下一首」继续");
+        InfoBarService.Warn("网络好像不太顺，电台暂时接不上，稍后点「下一首」继续");
     }
 
     /// <summary>手动点「下一首」时队列见底：现补一批，补到就从新歌接着放。</summary>

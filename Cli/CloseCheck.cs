@@ -8,6 +8,7 @@ using Avalonia.Threading;
 using IzumiMusic.Services;
 using IzumiMusic.ViewModels;
 using IzumiMusic.ViewModels.Pages;
+using IzumiMusic.Views;
 
 namespace IzumiMusic.Cli;
 
@@ -79,7 +80,7 @@ public static class CloseCheck
         {
             AppSettings.Current.CloseToTray = tray;
 
-            var page = new SettingsPageViewModel(vm);
+            var page = new SettingsPageViewModel();
             var expectIndex = tray ? 1 : 0;
             if (page.CloseOptions.Count < 2 || page.CloseOptions[1] != "最小化到托盘")
                 return Fail($"关闭选项文案/顺序异常：{string.Join(" / ", page.CloseOptions)}");
@@ -97,8 +98,16 @@ public static class CloseCheck
                 if (window.IsVisible)
                     return Fail("选了收进托盘，点关闭之后窗口还在");
 
+                // 播放岛归主窗口管, 得跟着一起收: 主界面没了, 桌面顶部还挂着一条
+                // 光秃秃的胶囊, 看着就是"没关干净".
+                if (IslandVisibility(window) is not false)
+                    return Fail("收进托盘之后播放岛还挂在桌面上（或压根没建起来）");
+
                 window.Show();
-                Console.WriteLine($"CloseToTray=true → 下拉「{page.CloseOptions[1]}」，关闭后窗口已收起");
+                if (IslandVisibility(window) is not true)
+                    return Fail("主窗口回来了，播放岛没跟着回来");
+
+                Console.WriteLine($"CloseToTray=true → 下拉「{page.CloseOptions[1]}」，关闭后窗口与播放岛都已收起");
             }
             else
             {
@@ -109,6 +118,16 @@ public static class CloseCheck
 
         Console.WriteLine("关闭行为检查通过（默认收托盘；当前值四处同步；两个方向均正确）。");
         return 0;
+    }
+
+    /// <summary>
+    /// 播放岛现在可见吗; null 表示还没建 (主窗口的 <c>_playIsland</c> 为 null).
+    /// 走反射读字段而不走 internal 属性: 那个属性是惰性建的, 读一下就把窗口造出来了.
+    /// </summary>
+    private static bool? IslandVisibility(Window window)
+    {
+        var field = window.GetType().GetField("_playIsland", BindingFlags.Instance | BindingFlags.NonPublic);
+        return field?.GetValue(window) is PlayIslandWindow island ? island.IsVisible : null;
     }
 
     private static int Fail(string why)

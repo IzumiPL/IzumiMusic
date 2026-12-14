@@ -21,3 +21,8 @@ internal sealed partial class SettingsJsonContext : JsonSerializerContext;
 [JsonSourceGenerationOptions(WriteIndented = true)]
 [JsonSerializable(typeof(AccountSession))]
 internal sealed partial class SessionJsonContext : JsonSerializerContext;
+
+/// <summary>上次退出时的播放现场（队列 / 进度），同上。</summary>
+[JsonSourceGenerationOptions(WriteIndented = true)]
+[JsonSerializable(typeof(PlaybackMemory))]
+internal sealed partial class PlaybackJsonContext : JsonSerializerContext;

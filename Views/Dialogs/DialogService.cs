@@ -1,10 +1,7 @@
-using System;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Layout;
 using Avalonia.Media;
-using IzumiMusic.Views.Controls;
 using IzumiUI.Controls;
 
 namespace IzumiMusic.Views.Dialogs;
@@ -24,13 +21,12 @@ public static class DialogService
     /// <summary>
     /// 问「要不要」。主按钮是确认动作（删除 / 移除），取消为默认按钮时才安全。
     /// </summary>
-    /// <param name="cancelText">传 null 就只留一个确认按钮（用于「知道了」这种纯提示）。</param>
     public static async Task<bool> ConfirmAsync(
         Visual anchor,
         string title,
         string message,
         string primaryText,
-        string? cancelText = "取消")
+        string cancelText = "取消")
     {
         var text = new TextBlock
         {
@@ -72,7 +68,7 @@ public static class DialogService
         var box = new TextBox
         {
             Text = initialValue,
-            Watermark = placeholder,
+            PlaceholderText = placeholder,
             FontSize = 13,
             MaxLength = 40,
         };

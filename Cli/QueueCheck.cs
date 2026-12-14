@@ -51,7 +51,7 @@ public static class QueueCheck
 
         if (vm.NowPlayingTitle != start.Title)
         {
-            Console.WriteLine($"没播起来, 当前「{vm.NowPlayingTitle}」, 状态 {vm.Status}");
+            Console.WriteLine($"没播起来, 当前「{vm.NowPlayingTitle}」, 在放={vm.IsPlaying}");
             return 2;
         }
 

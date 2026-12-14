@@ -2,16 +2,17 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
-using System.ComponentModel;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Avalonia;
 using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using IzumiMusic.Messaging;
 using IzumiMusic.Models;
-using IzumiMusic.Services;
 using IzumiMusic.Services.QQMusic;
+using IzumiMusic.Services.Runtime;
 
 namespace IzumiMusic.ViewModels.Pages;
 
@@ -58,7 +59,7 @@ public sealed partial class HomePageViewModel : PageViewModel
     /// <summary>推荐流翻到第几页。「换一批」往后翻，今日为你推荐才会换人。</summary>
     private int _feedPage = 1;
 
-    public HomePageViewModel(MainViewModel shell) : base(shell)
+    public HomePageViewModel()
     {
         foreach (var (name, topId) in _chartEntries)
         {
@@ -67,7 +68,15 @@ public sealed partial class HomePageViewModel : PageViewModel
             Charts.Add(new ChartCard(entry, Charts.Count));
         }
 
-        Shell.Playlists.CollectionChanged += OnPlaylistsChanged;
+        Playlists.CollectionChanged += OnPlaylistsChanged;
+
+        // 日推页取回封面 / 首数之后，这张卡上的图与文案要跟着换。
+        DailyHighlight.Current.Changed += (_, _) =>
+        {
+            OnPropertyChanged(nameof(DailyMeta));
+            OnPropertyChanged(nameof(HeroCover));
+            OnPropertyChanged(nameof(HasHeroCover));
+        };
     }
 
     public override MusicPage Kind => MusicPage.Home;
@@ -100,7 +109,9 @@ public sealed partial class HomePageViewModel : PageViewModel
             };
 
             // 未登录时 Nickname 是「未登录」，拼进去会变成「下午好，未登录」。
-            return Shell.IsLoggedIn && Shell.Nickname is { Length: > 0 } nick ? $"{word}，{nick}" : word;
+            return IsLoggedIn && AccountState.Current.Nickname is { Length: > 0 } nick and not "未登录"
+                ? $"{word}，{nick}"
+                : word;
         }
     }
 
@@ -125,9 +136,14 @@ public sealed partial class HomePageViewModel : PageViewModel
     public string MonthText => $"{DateTime.Now.Month} 月";
 
     /// <summary>日推已经拉过就报数量，没拉过就给一句固定的说明——首页不为它单独打接口。</summary>
-    public string DailyMeta => Shell.DailyPage.Tracks.Count > 0
-        ? $"今天为你挑了 {Shell.DailyPage.Tracks.Count} 首"
+    public string DailyMeta => DailyHighlight.Current.TrackCount > 0
+        ? $"今天为你挑了 {DailyHighlight.Current.TrackCount} 首"
         : "每天 6 点更新，30 首只属于今天";
+
+    /// <summary>日推卡右侧的图 = 日推第一首的专辑封面。由日推页取好之后放到共享状态里。</summary>
+    public Bitmap? HeroCover => DailyHighlight.Current.Cover;
+
+    public bool HasHeroCover => HeroCover is not null;
 
     // ---------------------------------------------------------------- 模块
 
@@ -144,9 +160,31 @@ public sealed partial class HomePageViewModel : PageViewModel
     /// <summary>排行榜卡片（热歌 / 新歌 / 飙升 / 流行指数）。</summary>
     public ObservableCollection<ChartCard> Charts { get; } = [];
 
+    // ---------------------------------------------------------------- 闲置释放
+
+    /// <summary>首页的数据都在两段卡片里，曲目表永远是空的，所以判断要按卡片来。</summary>
+    protected override bool HasCachedData => Loaded || ForYou.Count > 0 || Discover.Count > 0;
+
+    /// <summary>
+    /// 闲置释放：两段歌单卡片连同它们的封面一起扔掉（每张卡一张 300px 的图，
+    /// 一屏二十来张），下次切回来重新挑一批。榜单卡片是写死的渐变，留着不占内存。
+    /// </summary>
+    protected override void ReleasePageData()
+    {
+        ForYou.Clear();
+        Discover.Clear();
+
+        OnPropertyChanged(nameof(HasForYou));
+        OnPropertyChanged(nameof(HasDiscover));
+        OnPropertyChanged(nameof(IsEmptyVisible));
+    }
+
     // ---------------------------------------------------------------- 我的歌单模块
 
-    public bool HasPlaylists => Shell.IsLoggedIn && Shell.Playlists.Count > 0;
+    public bool HasPlaylists => IsLoggedIn && Playlists.Count > 0;
+
+    [ObservableProperty]
+    public partial Vector OffSet { get; set; }
 
     private void OnPlaylistsChanged(object? sender, NotifyCollectionChangedEventArgs e)
         => OnPropertyChanged(nameof(HasPlaylists));
@@ -181,13 +219,14 @@ public sealed partial class HomePageViewModel : PageViewModel
             var featured = QQMusicClient.GetDiscoverPlaylistsAsync(PlaylistTake, cts.Token, start);
 
             // 每日推荐卡右侧那张图是「今天第一首」的封面：日推页没被打开过就没人拉，
-            // 卡片只能挂音符。首页加载时顺手把它补上（顺带把 30 首预取好）。
-            var daily = Shell.DailyPage.EnsureHeroCoverAsync(cts.Token);
+            // 卡片只能挂音符。请日推页顺手把它补上（顺带把 30 首预取好）。
+            var daily = WaitDailyHighlightAsync(cts.Token);
+            AppMessage.Send(new DailyHighlightRequestMessage());
 
             await Task.WhenAll(forYou, featured);
 
             // 封面是装饰，不值得为它把首屏拖住：给 1.5 秒，慢就先渲染歌单，
-            // 图到位后 DailyPage 会自己发通知，卡片上的音符就换成封面。
+            // 图到位后共享状态会发通知，卡片上的音符就换成封面。
             await Task.WhenAny(daily, Task.Delay(1500, cts.Token));
             _ = RefreshDailyMetaAsync(daily);
 
@@ -228,6 +267,38 @@ public sealed partial class HomePageViewModel : PageViewModel
     }
 
     /// <summary>
+    /// 等日推页把封面准备好。已经有图就直接完成；还没有就挂一次通知，
+    /// 超时也照常放行——首页不该为一张装饰图卡住。
+    /// </summary>
+    private static Task WaitDailyHighlightAsync(CancellationToken ct)
+    {
+        if (DailyHighlight.Current.Cover is not null)
+            return Task.CompletedTask;
+
+        var tcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        void OnChanged(object? sender, EventArgs e)
+        {
+            if (DailyHighlight.Current.Cover is null)
+                return;
+
+            DailyHighlight.Current.Changed -= OnChanged;
+            tcs.TrySetResult();
+        }
+
+        DailyHighlight.Current.Changed += OnChanged;
+
+        // 取消时把订阅摘掉，别留一个永远不会完成的闭包挂在长命服务上。
+        ct.Register(() =>
+        {
+            DailyHighlight.Current.Changed -= OnChanged;
+            tcs.TrySetResult();
+        });
+
+        return tcs.Task;
+    }
+
+    /// <summary>
     /// 日推在后台读完之后，卡片那句「今天为你挑了 N 首」要跟着换成真实数量。
     /// 首页没有等它（等不起），所以在这里补一次通知。
     /// </summary>
@@ -243,6 +314,8 @@ public sealed partial class HomePageViewModel : PageViewModel
         }
 
         OnPropertyChanged(nameof(DailyMeta));
+        OnPropertyChanged(nameof(HeroCover));
+        OnPropertyChanged(nameof(HasHeroCover));
     }
 
     /// <summary>铺一段歌单。<paramref name="target"/> 是「今日为你推荐」或「精选歌单」。</summary>
@@ -283,63 +356,53 @@ public sealed partial class HomePageViewModel : PageViewModel
     /// 不直接开播——卡片上写的是歌单，用户想看的是「里面有什么」。
     /// </summary>
     [RelayCommand]
-    private Task OpenDiscoverAsync(DiscoverCard? card)
-    {
-        if (card is null)
-            return Task.CompletedTask;
-
-        // 首数要进去读完才知道，先按 0 摆着，读完由歌单页补上真实数字。
-        var brief = new PlaylistBrief(card.DissId, card.Name, 0, card.CoverUrl, IsFavorite: false);
-        return Shell.PlaylistsPage.ShowRecommendedAsync(brief);
-    }
-
-    /// <summary>点榜单卡片：切到排行榜页并选中这张榜。</summary>
-    [RelayCommand]
-    private async Task OpenChartAsync(ChartCard? card)
+    private void OpenDiscover(DiscoverCard? card)
     {
         if (card is null)
             return;
 
-        var page = Shell.ToplistPage;
-        await Shell.SwitchToAsync(page);
+        // 首数要进去读完才知道，先按 0 摆着，读完由歌单页补上真实数字。
+        var brief = new PlaylistBrief(card.DissId, card.Name, 0, card.CoverUrl, IsFavorite: false);
+        AppMessage.Send(new OpenRecommendedPlaylistMessage(brief));
+    }
 
-        var row = page.Toplists.FirstOrDefault(t => t.Entry.Id == card.Entry.Id);
-        if (row is not null)
-            await page.SelectToplistCommand.ExecuteAsync(row);
+    /// <summary>点榜单卡片：切到排行榜页并选中这张榜。</summary>
+    [RelayCommand]
+    private void OpenChart(ChartCard? card)
+    {
+        if (card is null)
+            return;
+
+        AppMessage.Navigate(MusicPage.Toplist, force: true);
+        AppMessage.Send(new ToplistSelectRequestMessage(card.Entry.Id));
     }
 
     /// <summary>点「我的歌单」卡片：切到歌单页并读这个歌单。</summary>
     [RelayCommand]
-    private Task OpenPlaylistAsync(PlaylistRow? row)
-        => row is null ? Task.CompletedTask : Shell.PlaylistsPage.SelectPlaylistCommand.ExecuteAsync(row);
+    private void OpenPlaylist(PlaylistRow? row)
+    {
+        if (row is not null)
+            AppMessage.Send(new PlaylistSelectedMessage(row));
+    }
 
     [RelayCommand]
-    private Task OpenDailyAsync() => Shell.SwitchToAsync(Shell.DailyPage);
+    private void OpenDaily() => AppMessage.Navigate(MusicPage.Daily);
 
     [RelayCommand]
-    private Task OpenToplistAsync() => Shell.SwitchToAsync(Shell.ToplistPage);
+    private void OpenToplist() => AppMessage.Navigate(MusicPage.Toplist);
 
     [RelayCommand]
-    private Task OpenPlaylistsAsync() => Shell.SwitchToAsync(Shell.PlaylistsPage);
+    private void OpenPlaylists() => AppMessage.Navigate(MusicPage.Playlists);
 
     /// <summary>
     /// 登录态变化时「我的歌单」模块要跟着出现 / 消失，问候里的昵称也要换。
     /// 基类已经处理了登录门禁那几个属性，这里只补首页自己派生出来的。
     /// </summary>
-    protected override void OnShellPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    protected override void OnAccountChanged()
     {
-        base.OnShellPropertyChanged(sender, e);
+        base.OnAccountChanged();
 
-        switch (e.PropertyName)
-        {
-            case nameof(MainViewModel.IsLoggedIn):
-                OnPropertyChanged(nameof(HasPlaylists));
-                OnPropertyChanged(nameof(GreetingText));
-                break;
-
-            case nameof(MainViewModel.Nickname):
-                OnPropertyChanged(nameof(GreetingText));
-                break;
-        }
+        OnPropertyChanged(nameof(HasPlaylists));
+        OnPropertyChanged(nameof(GreetingText));
     }
 }

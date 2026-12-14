@@ -1,0 +1,259 @@
+<Window
+Height="55"
+CornerRadius="28"
+ClipToBounds="True"
+mc:Ignorable="d"
+MinHeight="55"
+ShowActivated="False"
+ShowInTaskbar="False"
+Topmost="True"
+Width="486"
+ZIndex="999"
+x:Class="IzumiMusic.Views.PlayIslandWindow"
+x:DataType="vm:MainViewModel"
+xmlns="https://github.com/avaloniaui"
+xmlns:ctl="using:IzumiMusic.Views.Controls"
+xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+xmlns:eq="using:IzumiMusic.Controls"
+xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+xmlns:models="using:IzumiMusic.Models"
+xmlns:ui="https://izumiui.dev"
+xmlns:vm="using:IzumiMusic.ViewModels"
+xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+  <!--
+  播放岛: 一个无边框置顶的小窗, 收起时只有一条胶囊(55 高),
+  点右侧的播放列表键向下展开当前队列, 再点收回去.
+
+  数据不另起一套: 外壳的 MainViewModel 就是现成的真相(标题 / 队列 / 播放命令),
+  这里只做展示和转发点击, 播放状态照旧只有外壳能改.
+
+  高度动画在代码后置里做(定时器逐帧改 Height), 没用 Window.Transitions:
+  窗口 Height 上的过渡在本机跑不到底-动画停在半路(实测每次停的值都不一样),
+  截出来只剩两行队列. 逐帧赋值是确定的, 也不会跟布局抢.
+
+  展开不是换控件, 而是把窗口长高: 面板一直在树里, 收起时窗口缩回去并隐藏面板,
+  免得它挂在窗口外面吃点击.
+  -->
+
+  <Window.Styles>
+    <!--  展开面板里的行: 复用全局 Button.track 的悬停 / 当前项配色, 这里只收一下内边距  -->
+    <Style Selector="Button.queueRow">
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="CornerRadius" Value="10" />
+    </Style>
+  </Window.Styles>
+
+  <Border
+  Name="RootBackground"
+  ClipToBounds="True">
+    <Grid RowDefinitions="55,*">
+
+      <!--  收起态的那一条: 标题 + 律动条 + 上一首 / 播放暂停 / 下一首 + 队列开关  -->
+      <Grid
+      Grid.Row="0"
+      ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto"
+      ColumnSpacing="6"
+      Margin="12,0">
+        <ui:ToolButton
+        Classes="transparent"
+        Click="OnOpenMainClicked"
+        Content="{x:Static ui:IzumiIcon.MusicList}"
+        IconHeight="20"
+        IconWidth="20"
+        ToolTip.Tip="关闭并回到主窗口" />
+
+        <!--
+        标题和律动条叠成两行: 一首歌名多半比这条胶囊长, 交给 TextTrimming 收尾,
+        不要在中间截断成两行把 55 的高度撑破.
+        -->
+        <StackPanel
+        Grid.Column="1"
+        Spacing="1"
+        VerticalAlignment="Center">
+          <TextBlock
+          FontSize="14"
+          FontWeight="SemiBold"
+          Foreground="{DynamicResource ForegroundBrush}"
+          HorizontalAlignment="Center"
+          Text="{Binding CurrentLyricText}"
+          TextTrimming="CharacterEllipsis" />
+          <!-- Text="{Binding NowPlayingTitle}" -->
+          <eq:Equalizer
+          BarCount="48"
+          BarHeight="16"
+          Brush="{DynamicResource PrimaryBrush}"
+          HorizontalAlignment="Center"
+          IsActive="{Binding IsPlaying}"
+          IsVisible="{Binding HasCurrentTrack}"
+          Tempo="0.2" />
+        </StackPanel>
+
+        <ui:ToolButton
+        Grid.Column="2"
+        Classes="transparent"
+        Command="{Binding PrevTrackCommand}"
+        Content="{x:Static ui:IzumiIcon.Rewind}"
+        IconHeight="16"
+        IconWidth="16"
+        IsEnabled="{Binding HasCurrentTrack}"
+        ToolTip.Tip="上一首" />
+
+        <!--
+        播放 / 暂停两个键铺在同一格, 用 IsVisible 互斥.
+        图标跟着状态走比"永远显示暂停"安全: 暂停时那个键得有播放的意思.
+        -->
+        <ui:ToolButton
+        Grid.Column="3"
+        Classes="transparent"
+        Command="{Binding TogglePlayCommand}"
+        Content="{x:Static ui:IzumiIcon.PauseBold}"
+        IconHeight="16"
+        IconWidth="16"
+        IsEnabled="{Binding HasCurrentTrack}"
+        IsVisible="{Binding IsPlaying}"
+        ToolTip.Tip="暂停" />
+        <ui:ToolButton
+        Grid.Column="3"
+        Classes="transparent"
+        Command="{Binding TogglePlayCommand}"
+        Content="{x:Static ui:IzumiIcon.PlaySolid}"
+        IconHeight="16"
+        IconWidth="16"
+        IsEnabled="{Binding HasCurrentTrack}"
+        IsVisible="{Binding !IsPlaying}"
+        ToolTip.Tip="播放" />
+
+        <ui:ToolButton
+        Grid.Column="4"
+        Classes="transparent"
+        Command="{Binding NextTrackCommand}"
+        Content="{x:Static ui:IzumiIcon.FastForward}"
+        IconHeight="16"
+        IconWidth="16"
+        IsEnabled="{Binding HasCurrentTrack}"
+        ToolTip.Tip="下一首" />
+
+        <ui:ToolButton
+        Grid.Column="5"
+        Classes="transparent"
+        Click="OnPlayListClicked"
+        Content="{x:Static ui:IzumiIcon.PlayList}"
+        IconHeight="18"
+        IconWidth="18"
+        Name="QueueToggleButton"
+        ToolTip.Tip="展开 / 收起播放列表" />
+      </Grid>
+
+        <Grid
+        IsVisible="False"
+        Name="QueueHost"
+        RowDefinitions="Auto,*"
+        Margin="20 8 20 18"
+        Grid.Row="1"
+        ClipToBounds="True"
+        >
+          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" Margin="0,0,0,6">
+            <TextBlock
+            FontSize="13"
+            FontWeight="Bold"
+            Foreground="{DynamicResource ForegroundBrush}"
+            Text="当前播放"
+            VerticalAlignment="Center" />
+            <TextBlock
+            Grid.Column="1"
+            Classes="hint"
+            HorizontalAlignment="Right"
+            Text="{Binding QueuePositionText}"
+            VerticalAlignment="Center" />
+          </Grid>
+
+          <TextBlock
+          Grid.Row="1"
+          Classes="hint"
+          IsVisible="{Binding !HasQueue}"
+          Margin="2,8,0,0"
+          Text="队列还是空的, 点任意一首歌开始播放" />
+
+          <ui:SmoothScrollViewer
+          Grid.Row="1"
+          HorizontalScrollBarVisibility="Disabled"
+          VerticalScrollBarVisibility="Hidden"
+          IsVisible="{Binding HasQueue}"
+          Name="QueueScroller"
+          Padding="0,0,6,0">
+            <ItemsControl ItemsSource="{Binding QueueItems}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <VirtualizingStackPanel Orientation="Vertical" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="models:TrackRow">
+                  <Button
+                  ContextRequested="OnQueueRowContextRequested"
+                  Classes="track queueRow"
+                  Classes.current="{Binding IsCurrent}"
+                  Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).PlayQueueRowCommand}"
+                  CommandParameter="{Binding}"
+                  Margin="0,1"
+                  ToolTip.Tip="{Binding Title}">
+                    <Grid
+                    ColumnDefinitions="Auto,*,Auto"
+                    ColumnSpacing="6"
+                    Height="40"
+                    Margin="8,0">
+
+                      <!--
+                      行首状态位: 悬停是播放键, 正在放的那一行换成律动条.
+                      显隐靠 Button.track 的伪类样式, 这里不写本地 IsVisible.
+                      -->
+                      <Panel
+                      Grid.Column="0"
+                      Height="14"
+                      VerticalAlignment="Center"
+                      Width="14">
+                        <ui:Icon
+                        Classes="rowGlyph"
+                        Foreground="{DynamicResource ForegroundSecondaryBrush}"
+                        Height="10"
+                        HorizontalAlignment="Center"
+                        Source="{x:Static ui:IzumiIcon.Play}"
+                        VerticalAlignment="Center"
+                        Width="10" />
+                        <ctl:NowPlayingBars HorizontalAlignment="Center" VerticalAlignment="Center" />
+                      </Panel>
+
+                      <StackPanel
+                      Grid.Column="1"
+                      Margin="2,0,8,0"
+                      Spacing="1"
+                      VerticalAlignment="Center">
+                        <TextBlock
+                        FontSize="12.5"
+                        Foreground="{DynamicResource ForegroundBrush}"
+                        Text="{Binding Title}"
+                        TextTrimming="CharacterEllipsis" />
+                        <TextBlock
+                        FontSize="10.5"
+                        Foreground="{DynamicResource ForegroundTertiaryBrush}"
+                        Text="{Binding Artist}"
+                        TextTrimming="CharacterEllipsis" />
+                      </StackPanel>
+
+                      <TextBlock
+                      Grid.Column="2"
+                      FontSize="10.5"
+                      Foreground="{DynamicResource ForegroundTertiaryBrush}"
+                      Text="{Binding Duration}"
+                      VerticalAlignment="Center" />
+                    </Grid>
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ui:SmoothScrollViewer>
+        </Grid>
+    </Grid>
+  </Border>
+</Window>
