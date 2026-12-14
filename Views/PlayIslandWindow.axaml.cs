@@ -7,6 +7,7 @@ using Avalonia;
 using Avalonia.Animation;
 using Avalonia.Animation.Easings;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
@@ -57,34 +58,16 @@ public partial class PlayIslandWindow : Window
     private bool _isNone;
 
     private bool _isExpanded;
+
+    private Border? _border;
     private MainViewModel? _vm;
 
-    public PlayIslandWindow()
+    protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
     {
-        InitializeComponent();
+        base.OnApplyTemplate(e);
 
-        CanResize = false;
-        ExtendClientAreaToDecorationsHint = true;
-        Height = CollapsedHeight;
-        WindowDecorations = WindowDecorations.BorderOnly;
-        TransparencyLevelHint = [WindowTransparencyLevel.AcrylicBlur];
-
-        IzumiTheme.Instance.ThemeChanged += (_, t) =>
-        {
-            if (TransparencyLevelHint.Contains(WindowTransparencyLevel.Mica))
-            {
-                UpdateResourcesForMicaOrNone();
-            }
-            if (TransparencyLevelHint.Count == 0 && _isNone)
-            {
-                UpdateResourcesForMicaOrNone();
-                Background = Brush.Parse(t == ThemeVariant.Dark ? "#141414" : "#FFFFFF");
-            }
-        };
-
-        AppMessage.Handle<PlayIslandBackgroundStyleChangedMessage>(this, OnBackgroundStyleChanged);
-
-        UpdateResources();
+        _border = e.NameScope.Find<Border>("PART_TransparencyFallback");
+        _border?.CornerRadius = new CornerRadius(28);
 
         var style = AppSettings.Current.PlayIslandWindowBackgroundStyle switch
         {
@@ -95,6 +78,36 @@ public partial class PlayIslandWindow : Window
         };
 
         OnBackgroundStyleChanged(new PlayIslandBackgroundStyleChangedMessage(style));
+    }
+
+    public PlayIslandWindow()
+    {
+        InitializeComponent();
+
+        CanResize = false;
+        ExtendClientAreaToDecorationsHint = true;
+        Height = CollapsedHeight;
+        WindowDecorations = WindowDecorations.None;
+
+        IzumiTheme.Instance.ThemeChanged += (_, t) =>
+        {
+            if (TransparencyLevelHint.Contains(WindowTransparencyLevel.AcrylicBlur) ||
+                (TransparencyLevelHint.Count == 0 && !_isNone))
+            {
+                UpdateResources();
+                return;
+            }
+
+            UpdateResourcesForMicaOrNone();
+
+            if (TransparencyLevelHint.Count == 0 && _isNone)
+            {
+                // Background =
+                _border?.Background = Brush.Parse(t == ThemeVariant.Dark ? "#141414" : "#FFFFFF");
+            }
+        };
+
+        AppMessage.Handle<PlayIslandBackgroundStyleChangedMessage>(this, OnBackgroundStyleChanged);
     }
 
     private void OnBackgroundStyleChanged(PlayIslandBackgroundStyleChangedMessage message)
@@ -110,17 +123,17 @@ public partial class PlayIslandWindow : Window
             _isNone = true;
             TransparencyLevelHint = [];
 
-            Background = Brush.Parse(
-                IzumiTheme.Instance.IsDarkTheme ? "#141414" : "#FFFFFF");
+            // Background =
+            _border?.Background = Brush.Parse(IzumiTheme.Instance.IsDarkTheme ? "#141414" : "#FFFFFF");
         }
         else if (style == WindowTransparencyLevel.AcrylicBlur)
         {
             UpdateResources();
-
             _isNone = false;
             TransparencyLevelHint = [WindowTransparencyLevel.AcrylicBlur];
 
-            Background = Brush.Parse("#60161616");
+            // Background =
+            _border?.Background = Brush.Parse("#32161616");
         }
         else if (style == WindowTransparencyLevel.Mica)
         {
@@ -129,7 +142,8 @@ public partial class PlayIslandWindow : Window
             _isNone = false;
             TransparencyLevelHint = [WindowTransparencyLevel.Mica];
 
-            Background = Brushes.Transparent;
+            // Background =
+            _border?.Background = Brushes.Transparent;
         }
         else if (style == WindowTransparencyLevel.Blur)
         {
@@ -138,13 +152,16 @@ public partial class PlayIslandWindow : Window
             _isNone = false;
             TransparencyLevelHint = [];
 
-            Background = Brush.Parse("#75000000");
+            // Background =
+            _border?.Background = Brush.Parse("#75000000");
         }
     }
 
     public override void Show()
     {
         base.Show();
+        Topmost = false;
+        Topmost = true;
         UpdatePosition();
     }
 
@@ -193,7 +210,6 @@ public partial class PlayIslandWindow : Window
 
     private void OnOpenMainClicked(object? sender, RoutedEventArgs e)
     {
-
         this.Hide();
 
         AppSettings.Current.PlayIslandWindowIsShow = false;
@@ -496,6 +512,10 @@ public partial class PlayIslandWindow : Window
         Resources["BorderBrush"] = new SolidColorBrush(Color.Parse("#2B2B2B"));
         Resources["SubtleBackgroundBrush"] = new SolidColorBrush(Color.Parse("#0AFFFFFF"));
         Resources["SurfaceMutedBrush"] = new SolidColorBrush(Color.Parse("#242424"));
+        Resources["SurfaceRaisedBrush"] = new SolidColorBrush(Color.Parse("#1F1F1F"));
+        Resources["SelectBrush"] = new SolidColorBrush(Color.Parse("#2E2E2E"));
+        Resources["DangerBrush"] = new SolidColorBrush(Color.Parse("#FF736D"));
+        Resources["ForegroundDisableBrush"] = new SolidColorBrush(Color.Parse("#4DFFFFFF"));
     }
 
     private void UpdateResourcesForMicaOrNone()
@@ -508,6 +528,10 @@ public partial class PlayIslandWindow : Window
             Resources["BorderBrush"] = new SolidColorBrush(Color.Parse("#2B2B2B"));
             Resources["SubtleBackgroundBrush"] = new SolidColorBrush(Color.Parse("#0AFFFFFF"));
             Resources["SurfaceMutedBrush"] = new SolidColorBrush(Color.Parse("#242424"));
+            Resources["SurfaceRaisedBrush"] = new SolidColorBrush(Color.Parse("#1F1F1F"));
+            Resources["SelectBrush"] = new SolidColorBrush(Color.Parse("#2E2E2E"));
+            Resources["DangerBrush"] = new SolidColorBrush(Color.Parse("#FF736D"));
+            Resources["ForegroundDisableBrush"] = new SolidColorBrush(Color.Parse("#4DFFFFFF"));
         }
         else
         {
@@ -517,6 +541,10 @@ public partial class PlayIslandWindow : Window
             Resources["BorderBrush"] = new SolidColorBrush(Color.Parse("#E9E9E9"));
             Resources["SubtleBackgroundBrush"] = new SolidColorBrush(Color.Parse("#06000000"));
             Resources["SurfaceMutedBrush"] = new SolidColorBrush(Color.Parse("#FFFFFF"));
+            Resources["SurfaceRaisedBrush"] = new SolidColorBrush(Color.Parse("#FCFCFC"));
+            Resources["SelectBrush"] = new SolidColorBrush(Color.Parse("#EFEFEF"));
+            Resources["DangerBrush"] = new SolidColorBrush(Color.Parse("#CD1526"));
+            Resources["ForegroundDisableBrush"] = new SolidColorBrush(Color.Parse("#4D000000"));
         }
     }
 }
