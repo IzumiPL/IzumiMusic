@@ -68,6 +68,12 @@ public partial class DesktopLyricsWindow : Window
         UpdateDesktopLyricsPosition();
     }
 
+    public override void Show()
+    {
+        base.Show();
+        WindowExtensions.SetClickThrough(this, AppSettings.Current.DesktopLyricsIsLock);
+    }
+
     protected override void OnClosed(EventArgs e)
     {
         base.OnClosed(e);
@@ -172,5 +178,7 @@ public partial class DesktopLyricsWindow : Window
     private void OnLockClicked(object? sender, RoutedEventArgs e)
     {
         WindowExtensions.SetClickThrough(this, true);
+        AppSettings.Current.DesktopLyricsIsLock = true;
+        AppSettings.Current.Save();
     }
 }

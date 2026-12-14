@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Avalonia.Controls;
 using Avalonia.Layout;
 using IzumiMusic.Services.QQMusic;
 using IzumiMusic.Models;
@@ -53,6 +54,12 @@ public sealed class AppSettings
     public DesktopLyricsPosition DesktopLyricsPosition { get; set; } = DesktopLyricsPosition.TopRight;
 
     public HorizontalAlignment LyricsHorizontalAlignment { get; set; } = HorizontalAlignment.Stretch;
+
+    public bool DesktopLyricsIsLock { get; set; } = false;
+
+    public bool PlayIslandWindowIsShow { get; set; } = false;
+
+    public string PlayIslandWindowBackgroundStyle { get; set; } = OperatingSystem.IsLinux() ? "无(None)" : "亚力克(Acrylic)";
 
     public double LyricsFontSize { get; set; } = 16;
 

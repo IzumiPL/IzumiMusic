@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Avalonia.Controls;
 using Avalonia.Media.Imaging;
 using IzumiMusic.Models;
 using IzumiMusic.Services.QQMusic;
@@ -306,3 +307,5 @@ public sealed record ClearNewPlaylistCoverMessage;
 public sealed record LyricsLineChangedMessage(int Index, int Count);
 
 public sealed record UnlockDesktopLyricsMessage;
+
+public sealed record PlayIslandBackgroundStyleChangedMessage(WindowTransparencyLevel Level);

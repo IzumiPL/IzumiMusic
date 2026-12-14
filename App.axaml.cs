@@ -91,6 +91,15 @@ public partial class App : Application
             desktop.MainWindow = window;
             Program.MainWindow = window;
 
+            // 播放岛归主窗口管(见 MainWindow.Island): 主窗口显示时浮上来, 关闭时一起收.
+            // 它和主窗口共用同一份 DataContext, 不必另养一套状态.
+#if DEBUG
+            // 截图要在 Show 之前把 Opened 处理器挂上(Show 会同步触发 Opened),
+            // 所以这里先把实例要出来; 真正的 Show 仍由主窗口的 OnOpened 做.
+            if (Program.ShotIsland && Program.ShotPath is { } islandShotPath)
+                AttachIslandShot(window.Island, vm, desktop, islandShotPath);
+#endif
+
             // 主实例退出时把单实例 socket 清掉，下次启动不用先撞一次陈旧文件。
             desktop.Exit += (_, _) => Program.SingleInstance?.Dispose();
 
@@ -153,7 +162,7 @@ public partial class App : Application
                 AttachStress(window, vm, desktop);
             else if (Program.RowMenuMode)
                 AttachRowMenu(window, vm, desktop);
-            else if (Program.ShotPath is { } shotPath)
+            else if (Program.ShotPath is { } shotPath && !Program.ShotIsland)
                 AttachShot(window, vm, desktop, shotPath);
             else if (Program.ShotLoginPanel)
             {
@@ -871,11 +880,22 @@ public partial class App : Application
     private static void AttachShot(MainWindow window, MainViewModel vm,
         IClassicDesktopStyleApplicationLifetime desktop, string shotPath)
     {
+        // 拍完就撤闹钟: 否则渲染其实成功了, 日志还会多一句"超时", 看着像失败
+        // (这条和 AttachIslandShot 一样, 别再各写一份无条件的).
+        var watchdog = new System.Threading.CancellationTokenSource();
+
         _ = Task.Run(async () =>
         {
-            await Task.Delay(TimeSpan.FromSeconds(45));
-            Console.WriteLine("渲染超时，强制退出。");
-            Environment.Exit(3);
+            try
+            {
+                await Task.Delay(TimeSpan.FromSeconds(45), watchdog.Token);
+                Console.WriteLine("渲染超时，强制退出。");
+                Environment.Exit(3);
+            }
+            catch (TaskCanceledException)
+            {
+                // 正常走完了.
+            }
         });
 
         window.Opened += async (_, _) =>
@@ -891,6 +911,54 @@ public partial class App : Application
             catch (Exception ex)
             {
                 Console.WriteLine($"渲染失败：{ex}");
+                desktop.Shutdown(1);
+            }
+            finally
+            {
+                watchdog.Cancel();
+            }
+        };
+    }
+
+    /// <summary>
+    /// --shot --island 模式: 渲染播放岛.
+    ///
+    /// 播放岛是第二个窗口, 不走 MainWindow 的截图函数: 那边会顺手切页面 / 摊抽屉,
+    /// 对一个 55 高的胶囊来说全是多余动作.
+    /// </summary>
+    private static void AttachIslandShot(PlayIslandWindow island, MainViewModel vm,
+        IClassicDesktopStyleApplicationLifetime desktop, string shotPath)
+    {
+        // 抓图要联网(榜单 + 起播), 慢的时候一两分钟都有; 但拍完就得把闹钟撤掉,
+        // 否则日志里会多一句"超时", 看着像失败.
+        var watchdog = new System.Threading.CancellationTokenSource();
+
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await Task.Delay(TimeSpan.FromSeconds(180), watchdog.Token);
+                Console.WriteLine("播放岛渲染超时, 强制退出.");
+                Environment.Exit(3);
+            }
+            catch (TaskCanceledException)
+            {
+                // 正常走完了.
+            }
+        });
+
+        island.Opened += async (_, _) =>
+        {
+            try
+            {
+                await Cli.UiShot.CaptureIslandAsync(island, vm, shotPath);
+                watchdog.Cancel();
+                desktop.Shutdown();
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"播放岛渲染失败：{ex}");
+                watchdog.Cancel();
                 desktop.Shutdown(1);
             }
         };

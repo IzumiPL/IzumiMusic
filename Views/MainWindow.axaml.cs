@@ -44,6 +44,14 @@ public partial class MainWindow : IzumiWindow
     /// <summary>桌面歌词窗口。状态在外壳上，真正的窗口在这里开关。</summary>
     private DesktopLyricsWindow? _desktopLyrics;
 
+    /// <summary>
+    /// 播放岛: 无边框置顶的小窗, 和主窗口共用同一份 DataContext.
+    ///
+    /// 由主窗口管生死: 主窗口一开它浮上来, 主窗口一关它跟着收.
+    /// 以前归 App 管, 结果主窗口关掉之后它还在, "最后一个窗口关闭就退出"永远等不到.
+    /// </summary>
+    private PlayIslandWindow? _playIslandWindow;
+
     /// <summary>系统托盘图标。程序启动就建，和「关闭时收进托盘」这个设置无关。</summary>
     private TrayIcon? _tray;
 
@@ -90,7 +98,24 @@ public partial class MainWindow : IzumiWindow
         InitializeKeyBindings();
 
         SubscribeSharedState();
+        Dispatcher.UIThread.Post(InitializePlayIslandWindow, DispatcherPriority.Background);
     }
+
+    private void InitializePlayIslandWindow()
+    {
+        if (!AppSettings.Current.PlayIslandWindowIsShow)
+            return;
+        
+        SetIslandVisible(true);
+    }
+
+    /// <summary>
+    /// 播放岛: 第一次用到才建, 之后一直复用.
+    ///
+    /// 惰性是给截图开关留的口子: 那边要先把 Opened 处理器挂上再 Show,
+    /// 只能在主窗口 Opened 之前就把实例拿到手. 正常启动只有 OnOpened 会碰它一次.
+    /// </summary>
+    internal PlayIslandWindow Island => _playIslandWindow ??= new PlayIslandWindow { DataContext = DataContext };
 
     // ---------------------------------------------------------------- 消息
 
@@ -197,7 +222,9 @@ public partial class MainWindow : IzumiWindow
         NavSidebar.IsVisible = true;
         RootBackground.IsVisible = true;
         PlayerBar.IsVisible = true;
-        TitleBarTemplateSettings.ContentIsVisible = true;
+        BackButton.IsVisible = true;
+        SearchTextBox.IsVisible = true;
+        // TitleBarTemplateSettings.ContentIsVisible = true;
     }
 
     private void HideMainContent()
@@ -285,7 +312,10 @@ public partial class MainWindow : IzumiWindow
 
         // 标题栏内容（搜索框）是画在内容之上的，背景盖不住它。
         // 歌词页打开时直接收起标题栏内容，只留模板右上角那排窗口按钮。
-        TitleBarTemplateSettings.ContentIsVisible = !_lyricsOpen;
+        // TitleBarTemplateSettings.ContentIsVisible = !_lyricsOpen;
+        var visible = !_lyricsOpen;
+        BackButton.IsVisible = visible;
+        SearchTextBox.IsVisible = visible;
     }
 
     /// <summary>
@@ -310,7 +340,9 @@ public partial class MainWindow : IzumiWindow
                 Classes.Add("has_lyrics");
             }, DispatcherPriority.Loaded);
 
-            TitleBarTemplateSettings.ContentIsVisible = false;
+            // TitleBarTemplateSettings.ContentIsVisible = false;
+            BackButton.IsVisible = false;
+            SearchTextBox.IsVisible = false;
             await Task.Delay(320);
             HideMainContent();
         }
@@ -1027,6 +1059,29 @@ public partial class MainWindow : IzumiWindow
         }, DispatcherPriority.Background);
     }
 
+    /// <summary>
+    /// 岛跟着主窗口露出 / 收起. 只在已有实例上动手, 不主动建:
+    /// 还没露过面的时候由 <see cref="OnOpened"/> 建.
+    /// </summary>
+    private void SetIslandVisible(bool visible)
+    {
+        if (_playIslandWindow is null)
+        {
+            Island.Show();
+            return;
+        }
+
+        if (visible)
+        {
+            if (!_playIslandWindow.IsVisible)
+                _playIslandWindow.Show();
+        }
+        else if (_playIslandWindow.IsVisible)
+        {
+            _playIslandWindow.Hide();
+        }
+    }
+
     private void OnTrayClicked(object? sender, EventArgs e)
     {
         if (IsVisible && WindowState != WindowState.Minimized)
@@ -1060,8 +1115,22 @@ public partial class MainWindow : IzumiWindow
         // 系统注销 / 程序级 Shutdown 不经过 Closing 的清理，这里也要收一遍。
         AppMessage.Send(new ShutdownMessage());
         _desktopLyrics?.Close();
+        CloseIsland();
         _tray?.Dispose();
         _tray = null;
+    }
+
+    /// <summary>
+    /// 关掉播放岛.
+    ///
+    /// 它是独立窗口, 不跟着主窗口一起关的话, "最后一个窗口关闭就退出"永远等不到,
+    /// 用户点了 ✕ 进程还赖在后台(还在放歌, 听起来像没退干净).
+    /// </summary>
+    private void CloseIsland()
+    {
+        var island = _playIslandWindow;
+        _playIslandWindow = null;
+        island?.Close();
     }
 
     protected override void OnClosing(WindowClosingEventArgs e)
@@ -1081,6 +1150,7 @@ public partial class MainWindow : IzumiWindow
                 TrayIcon.SetIcons(app, null);
 
             _desktopLyrics?.Close();
+            CloseIsland();
 
             // 真退出必须收掉外壳：全局快捷键的钩子线程是前台常驻线程，
             // 只关窗口不停它的话，消息循环结束了进程仍在后台（点 ✕ 退不掉）。
@@ -1089,11 +1159,20 @@ public partial class MainWindow : IzumiWindow
             return;
         }
 
-        // 设置里选了「收进托盘」：拦下这次关闭，窗口藏起来但进程继续跑（歌也继续放）。
+        // 设置里选了「收进托盘」: 拦下这次关闭, 窗口藏起来但进程继续跑(歌也继续放).
+        // 岛跟着一起藏(IsVisible 那条通路), 托盘叫回来时再一起回来.
         e.Cancel = true;
         Hide();
     }
 
+    protected override void OnClosed(EventArgs e)
+    {
+        base.OnClosed(e);
+
+        // Closing 之外还有程序级 Shutdown 这类不走普通关闭流程的路径, 这里再兜一次.
+        CloseIsland();
+    }
+    
     /// <summary>
     /// 从外面要求「把窗口抬到前台」。两个来源共用：
     /// 系统媒体卡上的应用名（MPRIS 的 Raise），以及第二次启动被单实例挡下之后转发过来的请求。
@@ -1105,10 +1184,7 @@ public partial class MainWindow : IzumiWindow
         if (!IsVisible)
             Show();
 
-        // 只把最小化还原；最大化时点一下不该把窗口缩回去。
-        if (WindowState == WindowState.Minimized)
-            WindowState = WindowState.Normal;
-
+        WindowState = WindowState.Normal;
         Activate();
     }
 
@@ -1142,5 +1218,13 @@ public partial class MainWindow : IzumiWindow
     {
         var bottom = PlayerBar.Bounds.Height > 0 ? PlayerBar.Bounds.Height : 84;
         QueueDrawer.Height = Math.Max(0, ClientSize.Height - bottom);
+    }
+
+    private void OnShowPlayIslandClicked(object? sender, RoutedEventArgs e)
+    {
+        SetIslandVisible(true);
+        AppSettings.Current.PlayIslandWindowIsShow = true;
+        AppSettings.Current.Save();
+        this.Hide();
     }
 }

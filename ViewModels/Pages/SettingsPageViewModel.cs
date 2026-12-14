@@ -2,8 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Styling;
@@ -142,6 +144,14 @@ public sealed partial class SettingsPageViewModel : PageViewModel
             DesktopLyricsPosition.BottomLeft => "底部左侧",
             DesktopLyricsPosition.BottomRight => "底部右侧",
             _ => "顶部右侧"
+        };
+
+        CurrentPlayIslandBackgroundStyle = AppSettings.Current.PlayIslandWindowBackgroundStyle switch
+        {
+            "Acrylic" => "亚力克(Acrylic)",
+            "Mica" => "云母(Mica)",
+            "Opacity" => "半透明(Opacity)",
+            _ => "无(None)"
         };
 
         // 配置里存的是「开 / 关 + MB 数」，下拉里是几档预设：关掉就摆第一格，
@@ -897,6 +907,25 @@ public sealed partial class SettingsPageViewModel : PageViewModel
 
     [ObservableProperty]
     public partial Vector OffSet { get; set; }
+
+    [ObservableProperty]
+    public partial string CurrentPlayIslandBackgroundStyle { get; set; } = OperatingSystem.IsLinux() ? "无(None)" : "亚力克(Acrylic)";
+
+    public string[] PlayIslandBackgroundStyles => OperatingSystem.IsLinux() ? ["无(None)", "半透明(Opacity)"] : ["无(None)", "亚力克(Acrylic)", "云母(Mica)", "半透明(Opacity)"];
+
+    partial void OnCurrentPlayIslandBackgroundStyleChanged(string value)
+    {
+        var style = value switch
+        {
+            "亚力克(Acrylic)" => WindowTransparencyLevel.AcrylicBlur,
+            "云母(Mica)" => WindowTransparencyLevel.Mica,
+            "半透明(Opacity)" => WindowTransparencyLevel.Blur,
+            _ => WindowTransparencyLevel.None
+        };
+        AppMessage.Send(new PlayIslandBackgroundStyleChangedMessage(style));
+        AppSettings.Current.PlayIslandWindowBackgroundStyle = Regex.Match(value, @"\((.*?)\)").Groups[1].Value;
+        AppSettings.Current.Save();
+    }
 
     partial void OnIsFullScreenButtonVisibleChanged(bool value)
     {

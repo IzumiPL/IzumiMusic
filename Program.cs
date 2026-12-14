@@ -38,6 +38,9 @@ sealed class Program
     /// <summary>--queue 时截图前把播放列表抽屉拉出来。</summary>
     public static bool ShotQueue { get; private set; }
 
+    /// <summary>--island 时截播放岛而不是主窗口(会先播一首, 再展开队列).</summary>
+    public static bool ShotIsland { get; private set; }
+
     /// <summary>--album 时把已购页切到「专辑」分段。</summary>
     public static bool ShotAlbumTab { get; private set; }
 
@@ -180,6 +183,7 @@ sealed class Program
     public static bool AnySelfCheck =>
         ShotPath is not null || ShotQuery is not null || ShotPage is not null || ShotPlay ||
         ShotLoginPanel || ShotAddPlaylist || ShotQueue || ShotAlbumTab || ShotRadio ||
+        ShotIsland ||
         ShotLyrics || ShotIdleLyrics || ShotLyricScroll || ShotDesktopLyrics || ShotLoading ||
         HoverRow > 0 ||
         ScrollCheckMode || RowMenuMode || StepCheckMode || StressMode || AutoNextMode ||
@@ -323,6 +327,13 @@ sealed class Program
                 // 抽屉里要有东西才看得出效果，所以顺便播一首。
                 ShotQueue = true;
                 ShotPlay = true;
+                continue;
+            }
+
+            if (args[i] == "--island")
+            {
+                // 播放岛是另一个窗口: 输出路径还是 --shot 给的那个, 只是渲染对象换了.
+                ShotIsland = true;
                 continue;
             }
 

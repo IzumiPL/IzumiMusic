@@ -258,6 +258,14 @@
           </ui:GroupHeaderCardItem>
         </ui:GroupHeaderCard>
 
+        <ui:GroupHeaderCard Header="播放岛">
+          <ui:GroupHeaderCardItem Header="背景样式" Description="调整播放岛背景样式">
+            <ComboBox MinWidth="190" ItemsSource="{Binding PlayIslandBackgroundStyles}"
+                      SelectedItem="{Binding CurrentPlayIslandBackgroundStyle}"
+                      ></ComboBox>
+          </ui:GroupHeaderCardItem>
+        </ui:GroupHeaderCard>
+
         <ui:GroupHeaderCard Header="窗口与托盘">
           <ui:GroupHeaderCardItem Description="点右上角关闭时的行为，默认是「最小化到托盘」" Header="关闭按钮">
             <ui:SegmentedToggleBar SelectedIndex="{Binding CloseChoiceIndex}">
