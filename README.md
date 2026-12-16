@@ -340,7 +340,6 @@ var toplist = await QQMusicClient.GetToplistSongsAsync(
     begin: 0
 );
 ```
-
 获取排行榜列表：
 
 ```csharp
@@ -670,4 +669,4 @@ sudo ./Packaging/install-desktop.sh /usr/local/share
 ## 许可证
 
 本项目使用 [GNU General Public License v3.0](LICENSE)
-项目使用 [GNU General Public License v3.0](LICENSE)
+
