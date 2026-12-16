@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Diagnostics;
+using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
@@ -894,6 +896,16 @@ public sealed partial class SettingsPageViewModel : PageViewModel
         typeof(SettingsPageViewModel).Assembly.GetName().Version?.ToString(3) ?? "1.0.0";
 
     public string ConfigPath => CredentialStore.Path;
+
+    [RelayCommand]
+    private void OnOpenConfigPath()
+    {
+        Process.Start(new ProcessStartInfo
+        {
+            FileName = Path.GetDirectoryName(ConfigPath),
+            UseShellExecute = true
+        });
+    }
 
     /// <summary>账号卡片上的「退出登录」：发一条消息，由外壳去清凭证。</summary>
     [RelayCommand]
