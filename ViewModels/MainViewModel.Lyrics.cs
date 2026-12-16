@@ -5,12 +5,12 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using IzumiMusic.Models;
-using IzumiMusic.Messaging;
-using IzumiMusic.Services;
-using IzumiMusic.Services.QQMusic;
+using Lunote.Messaging;
+using Lunote.Models;
+using Lunote.Services;
+using Lunote.Services.QQMusic;
 
-namespace IzumiMusic.ViewModels;
+namespace Lunote.ViewModels;
 
 /// <summary>
 /// 歌词：一份逐行时间轴 + 当前行号。

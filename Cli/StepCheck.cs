@@ -1,8 +1,8 @@
 using System;
 using System.Threading.Tasks;
-using IzumiMusic.ViewModels;
+using Lunote.ViewModels;
 
-namespace IzumiMusic.Cli;
+namespace Lunote.Cli;
 
 /// <summary>
 /// 「上一首 / 下一首」之后，列表里高亮的那一行有没有跟过来。

@@ -2,11 +2,11 @@ using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
-using IzumiMusic.Messaging;
-using IzumiMusic.Services;
-using IzumiMusic.Views.Dialogs;
+using Lunote.Messaging;
+using Lunote.Services;
+using Lunote.Views.Dialogs;
 
-namespace IzumiMusic.Views.Pages;
+namespace Lunote.Views.Pages;
 
 /// <summary>
 /// 我的歌单页：大封面抬头 + 曲目表。

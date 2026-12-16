@@ -3,9 +3,9 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
-using IzumiMusic.Models;
+using Lunote.Models;
 
-namespace IzumiMusic.Services;
+namespace Lunote.Services;
 
 /// <summary>
 /// 上次退出时的播放现场：队列、播到第几首、播到哪儿。

@@ -1,9 +1,9 @@
 using System;
 using System.IO;
 using System.Threading;
-using IzumiMusic.Services;
+using Lunote.Services;
 
-namespace IzumiMusic.Cli;
+namespace Lunote.Cli;
 
 /// <summary>
 /// --singlecheck：验证两件「用户不提就应该默默做好」的事。
@@ -84,7 +84,7 @@ public static class SingleCheck
         {
             DesktopEntryInstaller.Ensure(root);
 
-            var entry = Path.Combine(root, "applications", "izumimusic.desktop");
+            var entry = Path.Combine(root, "applications", "Lunote.desktop");
             if (!File.Exists(entry))
             {
                 Console.WriteLine("桌面条目没写出来：" + entry);
@@ -92,7 +92,7 @@ public static class SingleCheck
             }
 
             var text = File.ReadAllText(entry);
-            foreach (var required in new[] { "Name=IzumiMusic", "Icon=izumimusic", "StartupWMClass=IzumiMusic", "Exec=\"" })
+            foreach (var required in new[] { "Name=Lunote", "Icon=Lunote", "StartupWMClass=Lunote", "Exec=\"" })
             {
                 if (!text.Contains(required, StringComparison.Ordinal))
                 {
@@ -109,7 +109,7 @@ public static class SingleCheck
                 return false;
             }
 
-            var icon = Path.Combine(root, "icons", "hicolor", "256x256", "apps", "izumimusic.png");
+            var icon = Path.Combine(root, "icons", "hicolor", "256x256", "apps", "Lunote.png");
             if (!File.Exists(icon) || new FileInfo(icon).Length == 0)
             {
                 Console.WriteLine("图标没写出来：" + icon);

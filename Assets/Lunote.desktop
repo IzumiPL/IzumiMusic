@@ -1,12 +1,12 @@
 [Desktop Entry]
 Type=Application
-Name=IzumiMusic
+Name=Lunote
 GenericName=Music Player
 Comment=QQ 音乐与本地音乐的桌面播放器
-Exec=izumimusic
-Icon=izumimusic
+Exec=Lunote
+Icon=Lunote
 Terminal=false
 Categories=AudioVideo;Audio;Player;
 Keywords=music;player;qqmusic;izumi;
 StartupNotify=true
-StartupWMClass=IzumiMusic
+StartupWMClass=Lunote

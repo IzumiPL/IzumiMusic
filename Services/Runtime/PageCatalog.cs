@@ -2,11 +2,11 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using IzumiMusic.Messaging;
-using IzumiMusic.Models;
-using IzumiMusic.ViewModels.Pages;
+using Lunote.Messaging;
+using Lunote.Models;
+using Lunote.ViewModels.Pages;
 
-namespace IzumiMusic.Services.Runtime;
+namespace Lunote.Services.Runtime;
 
 /// <summary>
 /// 页面注册表。

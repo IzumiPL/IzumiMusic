@@ -1,6 +1,6 @@
 using InputSharpHook;
 
-namespace IzumiMusic.Services;
+namespace Lunote.Services;
 
 public class GlobalShortcutKeyService
 {

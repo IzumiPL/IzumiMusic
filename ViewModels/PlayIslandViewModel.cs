@@ -1,6 +1,6 @@
 ﻿using System;
 
-using IzumiMusic.ViewModels;
+using Lunote.ViewModels;
 
 namespace ViewModels;
 

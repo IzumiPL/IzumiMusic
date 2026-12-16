@@ -1,8 +1,8 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ui="https://izumiui.dev"
-             xmlns:vm="using:IzumiMusic.ViewModels"
-             x:Class="IzumiMusic.Views.Dialogs.LoginDialogView"
+             xmlns:vm="using:Lunote.ViewModels"
+             x:Class="Lunote.Views.Dialogs.LoginDialogView"
              x:DataType="vm:MainViewModel">
 
     <!--
@@ -21,7 +21,7 @@
                 Width="40">
                 <Image
                     RenderOptions.BitmapInterpolationMode="HighQuality"
-                    Source="avares://IzumiMusic/Assets/app.png"
+                    Source="avares://Lunote/Assets/app.png"
                     Stretch="UniformToFill" />
             </Border>
             <StackPanel VerticalAlignment="Center" Spacing="2">
@@ -29,7 +29,7 @@
                     FontSize="18"
                     FontWeight="SemiBold"
                     Foreground="{DynamicResource ForegroundBrush}"
-                    Text="登录 IzumiMusic" />
+                    Text="登录 Lunote" />
                 <TextBlock
                     Classes="hint"
                     Text="扫码后同步歌单、每日推荐与会员权益" />
@@ -106,7 +106,7 @@
         <TextBlock
             FontSize="10"
             Foreground="{DynamicResource ForegroundTertiaryBrush}"
-            Text="凭证只保存在本机 ~/.config/IzumiMusic/session.json（权限 600），退出登录即删除。"
+            Text="凭证只保存在本机 ~/.config/Lunote/session.json（权限 600），退出登录即删除。"
             TextAlignment="Center"
             TextWrapping="Wrap" />
     </StackPanel>

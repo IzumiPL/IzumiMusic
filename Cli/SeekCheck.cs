@@ -4,10 +4,10 @@ using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
-using IzumiMusic.ViewModels;
-using IzumiMusic.Views.Controls;
+using Lunote.ViewModels;
+using Lunote.Views.Controls;
 
-namespace IzumiMusic.Cli;
+namespace Lunote.Cli;
 
 /// <summary>
 /// 验证进度条跳转：播一首，跳到一半，再跳回开头，看播放位置有没有真的跟过去。

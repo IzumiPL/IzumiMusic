@@ -5,13 +5,13 @@ using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using IzumiMusic.Messaging;
-using IzumiMusic.Models;
-using IzumiMusic.Services;
-using IzumiMusic.Services.QQMusic;
-using IzumiMusic.Services.Runtime;
+using Lunote.Messaging;
+using Lunote.Models;
+using Lunote.Services;
+using Lunote.Services.QQMusic;
+using Lunote.Services.Runtime;
 
-namespace IzumiMusic.ViewModels.Pages;
+namespace Lunote.ViewModels.Pages;
 
 /// <summary>
 /// 我的歌单。侧栏展开后的子项和这个页面共用 <see cref="PlaylistCatalog"/>，

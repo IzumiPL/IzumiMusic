@@ -1,8 +1,8 @@
 <Window
-x:Class="IzumiMusic.Views.DesktopLyricsWindow"
+x:Class="Lunote.Views.DesktopLyricsWindow"
 x:DataType="vm:MainViewModel"
 xmlns="https://github.com/avaloniaui"
-xmlns:vm="using:IzumiMusic.ViewModels"
+xmlns:vm="using:Lunote.ViewModels"
 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
 Background="Transparent"
 xmlns:ui="https://izumiui.dev"

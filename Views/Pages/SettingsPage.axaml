@@ -1,9 +1,9 @@
 <UserControl
-  x:Class="IzumiMusic.Views.Pages.SettingsPage"
+  x:Class="Lunote.Views.Pages.SettingsPage"
   x:DataType="pvm:SettingsPageViewModel"
   xmlns="https://github.com/avaloniaui"
-  xmlns:ctl="using:IzumiMusic.Views.Controls"
-  xmlns:pvm="using:IzumiMusic.ViewModels.Pages"
+  xmlns:ctl="using:Lunote.Views.Controls"
+  xmlns:pvm="using:Lunote.ViewModels.Pages"
   xmlns:ui="https://izumiui.dev"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
@@ -545,7 +545,7 @@
           Text="关于" />
         <ui:ExpanderSettingCard
           Description="Copyright (c) 2026 IzumiPL"
-          Header="IzumiMusic"
+          Header="Lunote"
           IconSource="{x:Static ui:IzumiIcon.Info}">
           <ui:ExpanderSettingCard.Footer>
             <TextBlock
@@ -560,7 +560,7 @@
               Content="检查更新" />
           </ui:ExpanderSettingCardItem>
           <ui:ExpanderSettingCardItem Header="网站">
-            <HyperlinkButton Content="Github" NavigateUri="https://github.com/IzumiPL/IzumiMusic" />
+            <HyperlinkButton Content="Github" NavigateUri="https://github.com/IzumiPL/Lunote" />
           </ui:ExpanderSettingCardItem>
         </ui:ExpanderSettingCard>
 

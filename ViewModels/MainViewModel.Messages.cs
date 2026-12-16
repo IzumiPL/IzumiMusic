@@ -1,10 +1,10 @@
 using System;
 using System.Linq;
 using System.Threading.Tasks;
-using IzumiMusic.Messaging;
-using IzumiMusic.Services.Runtime;
+using Lunote.Messaging;
+using Lunote.Services.Runtime;
 
-namespace IzumiMusic.ViewModels;
+namespace Lunote.ViewModels;
 
 /// <summary>
 /// 外壳收的消息。

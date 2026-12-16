@@ -3,11 +3,11 @@ using System.Linq;
 using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.VisualTree;
-using IzumiMusic.ViewModels;
-using IzumiMusic.Models;
-using IzumiMusic.Views.Controls;
+using Lunote.Models;
+using Lunote.ViewModels;
+using Lunote.Views.Controls;
 
-namespace IzumiMusic.Cli;
+namespace Lunote.Cli;
 
 /// <summary>
 /// 回归检查：切页回来还认不认得出「正在播的那首」。

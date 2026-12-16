@@ -1,11 +1,11 @@
 using System.Collections.ObjectModel;
 using System.Linq;
-using IzumiMusic.Messaging;
-using IzumiMusic.Models;
-using IzumiMusic.Services;
-using IzumiMusic.Services.Runtime;
+using Lunote.Services;
+using Lunote.Messaging;
+using Lunote.Models;
+using Lunote.Services.Runtime;
 
-namespace IzumiMusic.ViewModels;
+namespace Lunote.ViewModels;
 
 /// <summary>
 /// 本地音乐目录：侧栏「本地」下的子项、设置页的目录列表都读这一份。

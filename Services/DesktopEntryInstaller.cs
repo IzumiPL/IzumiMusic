@@ -3,10 +3,10 @@ using System.IO;
 using System.Text;
 using Avalonia.Platform;
 
-namespace IzumiMusic.Services;
+namespace Lunote.Services;
 
 /// <summary>
-/// 把桌面条目和图标写进 XDG 数据目录，让系统媒体卡能显示「IzumiMusic + 图标」。
+/// 把桌面条目和图标写进 XDG 数据目录，让系统媒体卡能显示「Lunote + 图标」。
 ///
 /// MPRIS 的 <c>DesktopEntry</c> 只是一个文件名，桌面环境拿它去
 /// <c>$XDG_DATA_DIRS/applications</c> 里翻对应条目；翻不到就显示 Unknown。
@@ -16,9 +16,9 @@ namespace IzumiMusic.Services;
 /// </summary>
 public static class DesktopEntryInstaller
 {
-    private const string AssemblyName = "IzumiMusic";
-    private const string EntryFileName = "izumimusic.desktop";
-    private const string IconFileName = "izumimusic.png";
+    private const string AssemblyName = "Lunote";
+    private const string EntryFileName = "Lunote.desktop";
+    private const string IconFileName = "Lunote.png";
 
     /// <summary>启动时调用一次：该写的写，不该写的什么都不做。</summary>
     public static void Ensure() => Ensure(null);
@@ -67,7 +67,7 @@ public static class DesktopEntryInstaller
             if (line.Length == 0)
                 continue;
 
-            // Exec 一定要换成本机真实路径：条目里写的 izumimusic 只在装进 PATH 之后才成立。
+            // Exec 一定要换成本机真实路径：条目里写的 Lunote 只在装进 PATH 之后才成立。
             if (line.StartsWith("Exec=", StringComparison.Ordinal))
                 builder.Append("Exec=").Append(QuoteExec(exec));
             else
@@ -91,7 +91,7 @@ public static class DesktopEntryInstaller
         return $"\"{escaped}\"";
     }
 
-    /// <summary>当前进程的可执行文件。用 <c>dotnet IzumiMusic.dll</c> 跑时退到同目录的 apphost。</summary>
+    /// <summary>当前进程的可执行文件。用 <c>dotnet Lunote.dll</c> 跑时退到同目录的 apphost。</summary>
     private static string? CurrentExecutable()
     {
         var path = Environment.ProcessPath;

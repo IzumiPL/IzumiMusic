@@ -1,4 +1,4 @@
-namespace IzumiMusic.Services.QQMusic;
+namespace Lunote.Services.QQMusic;
 
 /// <summary>扫码渠道。QQ 音乐网页版的登录弹窗就这两种。</summary>
 public enum QrProvider

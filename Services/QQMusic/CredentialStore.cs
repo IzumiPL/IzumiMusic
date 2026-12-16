@@ -2,21 +2,21 @@ using System;
 using System.IO;
 using System.Text.Json;
 
-namespace IzumiMusic.Services.QQMusic;
+namespace Lunote.Services.QQMusic;
 
 /// <summary>
 /// 凭证落盘。
 ///
 /// 存的是 <c>qm_keyst</c>，等价于账号密码，所以文件权限收到 0600（只有本人可读写）。
-/// 位置跟随平台惯例：Linux 在 <c>~/.config/IzumiMusic/session.json</c>，
-/// Windows 在 <c>%APPDATA%\IzumiMusic\session.json</c>。
+/// 位置跟随平台惯例：Linux 在 <c>~/.config/Lunote/session.json</c>，
+/// Windows 在 <c>%APPDATA%\Lunote\session.json</c>。
 ///
 /// 这里故意不用系统密钥环：跨平台实现差异大，而本项目的定位是本地单机工具，
 /// 0600 的文件权限已经足够，而且用户可以直接删文件退出登录。
 /// </summary>
 public static class CredentialStore
 {
-    private const string AppDir = "IzumiMusic";
+    private const string AppDir = "Lunote";
     private const string FileName = "session.json";
 
     /// <summary>

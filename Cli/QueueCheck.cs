@@ -2,10 +2,10 @@ using System;
 using System.Linq;
 using System.Threading.Tasks;
 using Avalonia.Controls;
-using IzumiMusic.Models;
-using IzumiMusic.ViewModels;
+using Lunote.Models;
+using Lunote.ViewModels;
 
-namespace IzumiMusic.Cli;
+namespace Lunote.Cli;
 
 /// <summary>
 /// 播放列表(队列)的增删与抽屉定位。

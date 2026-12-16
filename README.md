@@ -109,7 +109,6 @@
 
 在播放歌曲并获取到歌词后,可以通过播放界面或全局快捷键显示 / 隐藏桌面歌词桌面歌词的字体、字号、颜色、行数和对齐方式可在设置中调整
 
-
 ### 6. 缓存设置
 
 磁盘缓存默认关闭启用后,应用可以缓存封面和完整音频资源,以减少重复请求
@@ -147,7 +146,7 @@ Linux 桌面环境需要可用的 D-Bus 会话总线启动应用后,兼容 MPRIS
 #### 1.1 接口与方法对照
 
 | 接口功能 | 实际实现方法 | 参数 | 返回类型 | 调用示例 |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | QQ 扫码登录 | `QqQrLogin.StartAsync()` | `CancellationToken` | `Task<QqQrLogin>` | `var login = await QqQrLogin.StartAsync();` |
 | QQ 扫码状态 | `PollOnceAsync()` | `CancellationToken` | `Task<QrStatus>` | `var status = await login.PollOnceAsync();` |
 | QQ 登录换取凭证 | `LoginByQqCodeAsync()` | `code` | `Task<AccountSession>` | `var account = await QQMusicClient.LoginByQqCodeAsync(code);` |
@@ -291,7 +290,7 @@ if (detail is not null)
 支持的音质：
 
 | 枚举 | 音质 |
-|---|---|
+| --- | --- |
 | `Quality.Standard` | 128K MP3 |
 | `Quality.High` | 320K MP3 |
 | `Quality.Lossless` | FLAC 无损 |
@@ -341,7 +340,6 @@ var toplist = await QQMusicClient.GetToplistSongsAsync(
     begin: 0
 );
 ```
-
 获取排行榜列表：
 
 ```csharp
@@ -671,3 +669,4 @@ sudo ./Packaging/install-desktop.sh /usr/local/share
 ## 许可证
 
 本项目使用 [GNU General Public License v3.0](LICENSE)
+

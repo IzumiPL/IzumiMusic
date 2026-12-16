@@ -2,12 +2,12 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using IzumiMusic.Models;
-using IzumiMusic.Services;
-using IzumiMusic.Services.QQMusic;
-using IzumiMusic.ViewModels;
+using Lunote.Models;
+using Lunote.Services;
+using Lunote.Services.QQMusic;
+using Lunote.ViewModels;
 
-namespace IzumiMusic.Cli;
+namespace Lunote.Cli;
 
 /// <summary>
 /// 删除歌单的端到端检查。

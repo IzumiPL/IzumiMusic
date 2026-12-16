@@ -1,7 +1,7 @@
 using System;
 using Avalonia.Threading;
 
-namespace IzumiMusic.Utils;
+namespace Lunote.Utils;
 
 /// <summary>
 /// Gives memory back to the machine once the client has stopped using it.

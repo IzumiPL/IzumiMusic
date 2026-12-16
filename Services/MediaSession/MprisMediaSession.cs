@@ -6,7 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Tmds.DBus.Protocol;
 
-namespace IzumiMusic.Services.MediaSession;
+namespace Lunote.Services.MediaSession;
 
 /// <summary>
 /// Linux 的系统媒体卡：自己当一台 MPRIS 播放器挂到会话总线上。
@@ -30,7 +30,7 @@ public sealed class MprisMediaSession : IMediaSession
     internal const string PlayerInterface = "org.mpris.MediaPlayer2.Player";
 
     private const string PropertiesInterface = "org.freedesktop.DBus.Properties";
-    private const string BaseBusName = "org.mpris.MediaPlayer2.IzumiMusic";
+    private const string BaseBusName = "org.mpris.MediaPlayer2.Lunote";
 
     /// <summary>没有曲目时 MPRIS 约定的 id，客户端据此判断「这首歌已经不在播了」。</summary>
     private const string NoTrackPath = "/org/mpris/MediaPlayer2/TrackList/NoTrack";
@@ -95,7 +95,7 @@ public sealed class MprisMediaSession : IMediaSession
             connection.AddMethodHandler(new MprisObject(this));
             _connection = connection;
 
-            // 正常情况独占 org.mpris.MediaPlayer2.IzumiMusic。
+            // 正常情况独占 org.mpris.MediaPlayer2.Lunote。
             // 已经开着一个实例（用户又双击了一次）时不要干等：抢不到就退成带 pid 的名字，
             // 两台各显示各的；否则后来的那台既不显示、又一直排队等着，用户只会觉得「没生效」。
             if (!await connection.TryRequestNameAsync(BaseBusName, RequestNameOptions.None).ConfigureAwait(false))
@@ -257,7 +257,7 @@ public sealed class MprisMediaSession : IMediaSession
     private static string TrackIdPath(string id)
     {
         var builder = new StringBuilder(id.Length + 24);
-        builder.Append("/com/izumimusic/track/");
+        builder.Append("/com/Lunote/track/");
 
         foreach (var ch in id)
         {
@@ -316,10 +316,10 @@ public sealed class MprisMediaSession : IMediaSession
     {
         return new Dictionary<string, VariantValue>
         {
-            ["Identity"] = VariantValue.String("IzumiMusic"),
+            ["Identity"] = VariantValue.String("Lunote"),
 
             // 桌面环境靠它去找 .desktop 里的名字和图标；没有这个文件时 GNOME 显示 Unknown。
-            ["DesktopEntry"] = VariantValue.String("izumimusic"),
+            ["DesktopEntry"] = VariantValue.String("Lunote"),
             ["CanRaise"] = VariantValue.Bool(true),
 
             // 不给「从媒体卡退出程序」：真要退出走托盘菜单，媒体卡上误点一下就退太危险。

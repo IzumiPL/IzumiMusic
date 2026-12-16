@@ -6,15 +6,15 @@ using System.Threading.Tasks;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using IzumiMusic.Messaging;
-using IzumiMusic.Models;
-using IzumiMusic.Services;
-using IzumiMusic.Services.QQMusic;
-using IzumiMusic.Services.MediaSession;
-using IzumiMusic.Services.Runtime;
-using IzumiMusic.ViewModels.Pages;
+using Lunote.Messaging;
+using Lunote.Models;
+using Lunote.Services;
+using Lunote.Services.MediaSession;
+using Lunote.Services.QQMusic;
+using Lunote.Services.Runtime;
+using Lunote.ViewModels.Pages;
 
-namespace IzumiMusic.ViewModels;
+namespace Lunote.ViewModels;
 
 /// <summary>
 /// 界面外壳：导航、当前页面、播放、账号。

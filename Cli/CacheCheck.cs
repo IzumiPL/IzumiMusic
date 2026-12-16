@@ -1,9 +1,9 @@
 using System;
 using System.IO;
 using System.Threading.Tasks;
-using IzumiMusic.Services;
+using Lunote.Services;
 
-namespace IzumiMusic.Cli;
+namespace Lunote.Cli;
 
 /// <summary>
 /// --cachecheck：验证磁盘缓存这一层。

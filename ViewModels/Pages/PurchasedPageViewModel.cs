@@ -4,13 +4,13 @@ using System.Linq;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using IzumiMusic.Messaging;
-using IzumiMusic.Models;
-using IzumiMusic.Services;
-using IzumiMusic.Services.QQMusic;
-using IzumiMusic.Services.Runtime;
+using Lunote.Messaging;
+using Lunote.Models;
+using Lunote.Services;
+using Lunote.Services.QQMusic;
+using Lunote.Services.Runtime;
 
-namespace IzumiMusic.ViewModels.Pages;
+namespace Lunote.ViewModels.Pages;
 
 /// <summary>
 /// 已购音乐：买过的数字专辑与单曲，要登录。

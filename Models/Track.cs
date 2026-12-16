@@ -1,4 +1,4 @@
-namespace IzumiMusic.Models;
+namespace Lunote.Models;
 
 /// <summary>
 /// 一首歌。字段对应 QQ 音乐接口里的取值别名，见 <see cref="QQMusicClient"/> 的解析代码。

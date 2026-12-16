@@ -7,7 +7,7 @@ using Avalonia.Media;
 using IzumiUI.Controls;
 using IzumiUI.Styling;
 
-namespace IzumiMusic.Views.Controls;
+namespace Lunote.Views.Controls;
 
 /// <summary>
 /// 右键菜单的公共零件。曲目表、播放列表抽屉都用它搭菜单。

@@ -2,12 +2,12 @@ using System.Threading.Tasks;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.Input;
-using IzumiMusic.Messaging;
-using IzumiMusic.Models;
-using IzumiMusic.Services.Runtime;
 using IzumiUI.Icons;
+using Lunote.Messaging;
+using Lunote.Models;
+using Lunote.Services.Runtime;
 
-namespace IzumiMusic.ViewModels.Pages;
+namespace Lunote.ViewModels.Pages;
 
 /// <summary>
 /// 电台：一屏一张「正在放」的大卡，队列只活在播放列表抽屉里。

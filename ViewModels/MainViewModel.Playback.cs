@@ -9,16 +9,16 @@ using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using InputSharpHook;
-using IzumiMusic.Models;
-using IzumiMusic.Services;
-using IzumiMusic.Services.Audio;
-using IzumiMusic.Services.QQMusic;
-using IzumiMusic.Messaging;
-using IzumiMusic.Services.Runtime;
 using IzumiUI.Icons;
+using Lunote.Messaging;
+using Lunote.Models;
+using Lunote.Services;
+using Lunote.Services.Audio;
+using Lunote.Services.QQMusic;
+using Lunote.Services.Runtime;
 using SharpHook.Data;
 
-namespace IzumiMusic.ViewModels;
+namespace Lunote.ViewModels;
 
 /// <summary>播放顺序。</summary>
 public enum RepeatMode
@@ -566,7 +566,7 @@ public partial class MainViewModel
         }
 
         // 先停掉正在播的，再领一个代号。快速连点时会话不能共存——
-        // 两个 AudioPlayer 会互相覆盖静态实例，旧设备的回调就会去解新解码器。
+        // 旧会话必须等设备、解码线程和下载线程全部退出并释放后，才能初始化新会话。
         StopSession();
         var generation = ++_playGeneration;
 

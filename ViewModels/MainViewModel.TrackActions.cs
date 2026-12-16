@@ -2,13 +2,13 @@ using System;
 using System.Linq;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.Input;
-using IzumiMusic.Models;
-using IzumiMusic.Messaging;
-using IzumiMusic.Services;
-using IzumiMusic.Services.QQMusic;
-using IzumiMusic.Services.Runtime;
+using Lunote.Messaging;
+using Lunote.Models;
+using Lunote.Services;
+using Lunote.Services.QQMusic;
+using Lunote.Services.Runtime;
 
-namespace IzumiMusic.ViewModels;
+namespace Lunote.ViewModels;
 
 /// <summary>
 /// 单曲上的动作：收藏、加进歌单、从歌单移除、按歌手 / 专辑去搜。

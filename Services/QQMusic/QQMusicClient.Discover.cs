@@ -6,9 +6,9 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
-using IzumiMusic.Models;
+using Lunote.Models;
 
-namespace IzumiMusic.Services.QQMusic;
+namespace Lunote.Services.QQMusic;
 
 /// <summary>榜单目录里的一项。"巅峰榜·热歌" 这类。</summary>
 public sealed record ToplistEntry(int Id, string Name, string Caption)

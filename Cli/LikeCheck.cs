@@ -2,11 +2,11 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
-using IzumiMusic.Models;
-using IzumiMusic.Services.Runtime;
-using IzumiMusic.ViewModels;
+using Lunote.Models;
+using Lunote.Services.Runtime;
+using Lunote.ViewModels;
 
-namespace IzumiMusic.Cli;
+namespace Lunote.Cli;
 
 /// <summary>
 /// 播放条那颗心的同步，以及「添加到」判重用的歌单索引。

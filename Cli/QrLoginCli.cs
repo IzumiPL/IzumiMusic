@@ -3,10 +3,10 @@ using System.Diagnostics;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
-using IzumiMusic.Services.QQMusic;
-using IzumiMusic.Models;
+using Lunote.Models;
+using Lunote.Services.QQMusic;
 
-namespace IzumiMusic.Cli;
+namespace Lunote.Cli;
 
 /// <summary>
 /// 命令行扫码登录。

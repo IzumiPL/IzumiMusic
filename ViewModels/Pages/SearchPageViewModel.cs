@@ -1,11 +1,11 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
-using IzumiMusic.Models;
-using IzumiMusic.Services.QQMusic;
-using IzumiMusic.Services.Runtime;
+using Lunote.Models;
+using Lunote.Services.QQMusic;
+using Lunote.Services.Runtime;
 
-namespace IzumiMusic.ViewModels.Pages;
+namespace Lunote.ViewModels.Pages;
 
 /// <summary>
 /// 搜索结果页。不在侧栏里，输关键词按回车才会切过来。

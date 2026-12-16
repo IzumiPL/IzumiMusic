@@ -6,7 +6,7 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using IzumiUI.Styling;
 
-namespace IzumiMusic.Cli;
+namespace Lunote.Cli;
 
 /// <summary>
 /// 验证 Colors.axaml 里的横幅渐变真的绑到了库动态生成的 Primary* 色阶：

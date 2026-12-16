@@ -13,17 +13,17 @@ using Avalonia.Media;
 using Avalonia.Platform;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.Input;
-using IzumiMusic.Messaging;
-using IzumiMusic.Models;
-using IzumiMusic.Services;
-using IzumiMusic.Services.Runtime;
-using IzumiMusic.Views.Controls;
-using IzumiMusic.Views.Dialogs;
 using IzumiUI.Controls;
 using IzumiUI.Icons;
 using IzumiUI.Windowing;
+using Lunote.Messaging;
+using Lunote.Models;
+using Lunote.Services;
+using Lunote.Services.Runtime;
+using Lunote.Views.Controls;
+using Lunote.Views.Dialogs;
 
-namespace IzumiMusic.Views;
+namespace Lunote.Views;
 
 /// <summary>
 /// 主窗口。继承 <see cref="IzumiWindow"/> 而不是裸 <see cref="Window"/>，
@@ -932,11 +932,11 @@ public partial class MainWindow : IzumiWindow
     {
         try
         {
-            var icon = new WindowIcon(AssetLoader.Open(new Uri("avares://IzumiMusic/Assets/app.png")));
+            var icon = new WindowIcon(AssetLoader.Open(new Uri("avares://Lunote/Assets/app.png")));
             _tray = new TrayIcon
             {
                 Icon = icon,
-                ToolTipText = "IzumiMusic",
+                ToolTipText = "Lunote",
                 IsVisible = true,
             };
 

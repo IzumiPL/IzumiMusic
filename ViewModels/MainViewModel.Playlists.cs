@@ -4,12 +4,12 @@ using System.Threading.Tasks;
 using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using IzumiMusic.Messaging;
-using IzumiMusic.Services;
-using IzumiMusic.Services.QQMusic;
-using IzumiMusic.Services.Runtime;
+using Lunote.Messaging;
+using Lunote.Services;
+using Lunote.Services.QQMusic;
+using Lunote.Services.Runtime;
 
-namespace IzumiMusic.ViewModels;
+namespace Lunote.ViewModels;
 
 /// <summary>
 /// 歌单的两个对话框：新建、改名。

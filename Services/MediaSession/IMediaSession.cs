@@ -2,7 +2,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace IzumiMusic.Services.MediaSession;
+namespace Lunote.Services.MediaSession;
 
 /// <summary>
 /// 系统侧媒体卡上要显示的那首歌。

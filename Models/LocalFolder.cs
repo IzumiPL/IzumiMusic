@@ -1,8 +1,8 @@
 using System;
 using System.Text.Json.Serialization;
-using IzumiMusic.Services;
+using Lunote.Services;
 
-namespace IzumiMusic.Models;
+namespace Lunote.Models;
 
 /// <summary>
 /// 侧栏「本地」下面的一条目录；一个目录可以是任何盘上的任何文件夹。

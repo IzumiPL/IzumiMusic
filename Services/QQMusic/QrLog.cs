@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text;
 
-namespace IzumiMusic.Services.QQMusic;
+namespace Lunote.Services.QQMusic;
 
 /// <summary>
 /// 扫码登录的现场记录。
@@ -17,7 +17,7 @@ namespace IzumiMusic.Services.QQMusic;
 /// </summary>
 internal static class QrLog
 {
-    private const string AppDir = "IzumiMusic";
+    private const string AppDir = "Lunote";
     private const string FileName = "login.log";
 
     /// <summary>界面里那一句话最多带几跳，多了会盖住重点。</summary>

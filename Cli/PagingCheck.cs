@@ -4,11 +4,11 @@ using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.VisualTree;
-using IzumiMusic.Models;
-using IzumiMusic.ViewModels;
-using IzumiMusic.Views;
+using Lunote.Models;
+using Lunote.ViewModels;
+using Lunote.Views;
 
-namespace IzumiMusic.Cli;
+namespace Lunote.Cli;
 
 /// <summary>
 /// 滚动加载回归：搜索页和排行榜页各取第一页，再手动「加载更多」两轮，

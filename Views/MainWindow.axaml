@@ -3,23 +3,23 @@
   BorderBrush="#FF646464"
   FullScreenButtonIsVisible="{Binding FullScreenButtonIsVisible}"
   Height="780"
-  Icon="avares://IzumiMusic/Assets/app.png"
+  Icon="avares://Lunote/Assets/app.png"
   MinHeight="620"
   MinWidth="1020"
-  Title="IzumiMusic"
+  Title="Lunote"
   Width="1240"
   d:DesignHeight="780"
   d:DesignWidth="1240"
   mc:Ignorable="d"
-  x:Class="IzumiMusic.Views.MainWindow"
+  x:Class="Lunote.Views.MainWindow"
   x:DataType="vm:MainViewModel"
   xmlns="https://github.com/avaloniaui"
-  xmlns:ctl="using:IzumiMusic.Views.Controls"
+  xmlns:ctl="using:Lunote.Views.Controls"
   xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
   xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-  xmlns:models="using:IzumiMusic.Models"
+  xmlns:models="using:Lunote.Models"
   xmlns:ui="https://izumiui.dev"
-  xmlns:vm="using:IzumiMusic.ViewModels"
+  xmlns:vm="using:Lunote.ViewModels"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
   <!--
@@ -146,7 +146,7 @@
             Width="32">
             <Image
               RenderOptions.BitmapInterpolationMode="HighQuality"
-              Source="avares://IzumiMusic/Assets/app.png"
+              Source="avares://Lunote/Assets/app.png"
               Stretch="UniformToFill" />
           </Border>
           <StackPanel
@@ -157,7 +157,7 @@
               FontSize="13.5"
               FontWeight="Bold"
               Foreground="{DynamicResource ForegroundBrush}"
-              Text="IzumiMusic" />
+              Text="Lunote" />
             <TextBlock
               FontSize="9.5"
               Foreground="{DynamicResource ForegroundTertiaryBrush}"

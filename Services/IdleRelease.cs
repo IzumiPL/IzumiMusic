@@ -1,7 +1,7 @@
 using System;
-using IzumiMusic.Services.Runtime;
+using Lunote.Services.Runtime;
 
-namespace IzumiMusic.Services;
+namespace Lunote.Services;
 
 /// <summary>
 /// 闲置数据定期释放。

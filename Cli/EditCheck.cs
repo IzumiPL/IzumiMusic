@@ -3,11 +3,11 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
-using IzumiMusic.Models;
-using IzumiMusic.Services;
-using IzumiMusic.ViewModels;
+using Lunote.Models;
+using Lunote.Services;
+using Lunote.ViewModels;
 
-namespace IzumiMusic.Cli;
+namespace Lunote.Cli;
 
 /// <summary>
 /// 「从列表移除本地歌」这条链路: 行消失 → 路径写进配置 → 重扫不再冒出来 → 恢复后回来。

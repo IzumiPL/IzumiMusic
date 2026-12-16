@@ -1,14 +1,14 @@
 using System;
 using System.Linq;
 using System.Threading.Tasks;
-using IzumiMusic.Models;
-using IzumiMusic.Services;
-using IzumiMusic.Services.Runtime;
-using IzumiMusic.Utils;
-using IzumiMusic.ViewModels;
-using IzumiMusic.ViewModels.Pages;
+using Lunote.Services.Runtime;
+using Lunote.Models;
+using Lunote.Services;
+using Lunote.Utils;
+using Lunote.ViewModels;
+using Lunote.ViewModels.Pages;
 
-namespace IzumiMusic.Cli;
+namespace Lunote.Cli;
 
 /// <summary>
 /// 内存账本: 反复切页之后, 封面缓存要守在预算里, 各页面的行数不能越滚越多。

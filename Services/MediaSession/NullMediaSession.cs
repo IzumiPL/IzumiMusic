@@ -2,7 +2,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace IzumiMusic.Services.MediaSession;
+namespace Lunote.Services.MediaSession;
 
 /// <summary>
 /// 什么都没做的媒体会话。

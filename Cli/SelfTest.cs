@@ -4,11 +4,11 @@ using System.Net.Http;
 using System.Linq;
 using System.Threading.Tasks;
 using Hexa.NET.MiniAudio;
-using IzumiMusic.Services.Audio;
-using IzumiMusic.Services.QQMusic;
-using IzumiMusic.Models;
+using Lunote.Models;
+using Lunote.Services.Audio;
+using Lunote.Services.QQMusic;
 
-namespace IzumiMusic.Cli;
+namespace Lunote.Cli;
 
 /// <summary>
 /// 无界面的端到端自检：搜索 → 取播放地址 → 边下边播解码。
@@ -30,7 +30,7 @@ public static class SelfTest
         // 用 IZUMI_DROP=字节数 来模拟断流，验证 Range 续传。
         if (long.TryParse(Environment.GetEnvironmentVariable("IZUMI_DROP"), out var drop) && drop > 0)
         {
-            StreamBuffer.SimulateDropAfter = drop;
+            DiskAudioSource.SimulateDropAfter = drop;
             Console.WriteLine($"[diag] 将在收到 {drop / 1024} KiB 时模拟连接断开");
         }
 
@@ -137,42 +137,82 @@ public static class SelfTest
 
     private static async Task<ProbeResult> ProbeAsync(string url)
     {
-        using var buffer = new StreamBuffer();
-        var pump = buffer.StartAsync(url);
+        DiskAudioSource? source = null;
+        AudioDecoder? decoder = null;
+        AudioPlayer? player = null;
 
-        // 先等一小段预缓冲，模拟真实启动流程。
-        if (!await buffer.WaitForAsync(64 << 10, TimeSpan.FromSeconds(10)))
-            return new ProbeResult(false, $"下载失败：{buffer.Error}", buffer.ReceivedBytes, buffer.ContentLength, 0, 0);
-
-        Console.WriteLine($"      缓冲头 {buffer.Sniff}，总长 {buffer.ContentLength}，已收 {buffer.ReceivedBytes}");
-
-        using var player = AudioPlayer.Open(buffer, nullDevice: true);
-        player.Play();
-
-        var clock = Stopwatch.StartNew();
-        while (clock.Elapsed < TimeSpan.FromSeconds(6))
+        try
         {
-            await Task.Delay(100);
-            if (player.PositionMs >= 2000)
-                break;
-            if (buffer.Error is { } err)
-                return new ProbeResult(false, err, buffer.ReceivedBytes, buffer.ContentLength, 0, player.PositionMs);
-            if (pump.IsCompleted && player.Ended && player.PositionMs < 200)
-                return new ProbeResult(false, "解码器没有推进，可能格式不支持",
-                    buffer.ReceivedBytes, buffer.ContentLength, 0, player.PositionMs);
+            source = new DiskAudioSource(url);
+            var pump = source.Start();
+
+            var config = AudioBufferConfig.Default;
+            var ring = new PcmRingBuffer(config.CapacitySamples);
+            decoder = new AudioDecoder(source, ring, config);
+            decoder.Start();
+
+            // 先等解码器初始化（拿到格式 / 时长）和一小段预缓冲，模拟真实启动流程。
+            try
+            {
+                await decoder.WaitReadyAsync(TimeSpan.FromSeconds(10));
+            }
+            catch (TimeoutException)
+            {
+                return new ProbeResult(false, $"初始化超时：{source.Error ?? "未收到数据"}",
+                    source.DownloadedBytes, source.Length, 0, 0);
+            }
+
+            if (decoder.Failed)
+                return new ProbeResult(false, $"解码失败：{decoder.Error ?? source.Error}",
+                    source.DownloadedBytes, source.Length, 0, 0);
+
+            if (!await decoder.WaitBufferedAsync(config.LowWaterSamples, TimeSpan.FromSeconds(10)))
+                return new ProbeResult(false, $"下载失败：{source.Error ?? "预缓冲超时"}",
+                    source.DownloadedBytes, source.Length, 0, 0);
+
+            if (decoder.Failed)
+                return new ProbeResult(false, $"解码失败：{decoder.Error ?? source.Error}",
+                    source.DownloadedBytes, source.Length, 0, 0);
+
+            Console.WriteLine($"      缓冲头 {source.Sniff}，总长 {source.Length}，已收 {source.DownloadedBytes}");
+
+            player = AudioPlayer.Open(decoder, ring, nullDevice: true);
+            player.Play();
+
+            var clock = Stopwatch.StartNew();
+            while (clock.Elapsed < TimeSpan.FromSeconds(6))
+            {
+                await Task.Delay(100);
+                if (player.PositionMs >= 2000)
+                    break;
+                if (source.Error is { } err)
+                    return new ProbeResult(false, err, source.DownloadedBytes, source.Length, 0, player.PositionMs);
+                if (pump.IsCompleted && player.Ended && player.PositionMs < 200)
+                    return new ProbeResult(false, "解码器没有推进，可能格式不支持",
+                        source.DownloadedBytes, source.Length, 0, player.PositionMs);
+            }
+
+            var position = player.PositionMs;
+            if (position < 500)
+                return new ProbeResult(false, $"只解出 {position:F0} ms",
+                    source.DownloadedBytes, source.Length, 0, position);
+
+            // 顺便看一眼下载层有没有报错（断流会在这里暴露）。
+            await Task.WhenAny(pump, Task.Delay(TimeSpan.FromSeconds(3)));
+            Console.WriteLine($"      [下载] 总长 {source.Length?.ToString() ?? "?"}，"
+                              + $"实收 {source.DownloadedBytes}，错误 {source.Error ?? "无"}，"
+                              + $"{(source.Ended ? "已结束" : "进行中")}");
+
+            return new ProbeResult(true, "", source.DownloadedBytes, source.Length,
+                (long)(position * 48), position);
         }
-
-        var position = player.PositionMs;
-        if (position < 500)
-            return new ProbeResult(false, $"只解出 {position:F0} ms",
-                buffer.ReceivedBytes, buffer.ContentLength, 0, position);
-
-        // 顺便看一眼下载层有没有报错（断流会在这里暴露）。
-        await Task.WhenAny(pump, Task.Delay(TimeSpan.FromSeconds(3)));
-        Console.WriteLine($"      [下载] 总长 {buffer.ContentLength?.ToString() ?? "?"}，"
-                          + $"实收 {buffer.ReceivedBytes}，错误 {buffer.Error ?? "无"}，"
-                          + $"{(buffer.Ended ? "已结束" : "进行中")}");
-
-        return new ProbeResult(true, "", buffer.ReceivedBytes, buffer.ContentLength, (long)(position * 48), position);
+        finally
+        {
+            player?.Dispose();
+            if (decoder is not null)
+                await decoder.DisposeAsync();
+            if (source is not null)
+                await source.DisposeAsync();
+        }
     }
 }
