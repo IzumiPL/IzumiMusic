@@ -1,7 +1,7 @@
 using System.Runtime.InteropServices;
 using Hexa.NET.MiniAudio;
 
-namespace IzumiMusic.Services.Audio;
+namespace Lunote.Services.Audio;
 
 /// <summary>
 /// 直连 libminiaudio 的最小互操作层。
@@ -18,7 +18,9 @@ namespace IzumiMusic.Services.Audio;
 /// <list type="bullet">
 /// <item>结构体一律当作不透明缓冲区，按 C 侧大小给足并清零——绝不读取托管端假定的字段；</item>
 /// <item>只往配置里写几个偏移确定的标量字段（前缀部分与 C 头文件一一对应）；</item>
-/// <item>回调通过静态字段找回托管实例，不依赖 <c>device-&gt;pUserData</c> 的偏移。</item>
+/// <item>设备回调通过配置里的 <c>pUserData</c> 传递的 GCHandle 找回托管实例，
+/// 解码器回调通过 <c>ma_decoder_init</c> 的 <c>pUserData</c> 传递的 GCHandle 找回实例，
+/// 不使用静态字段。</item>
 /// </list>
 ///
 /// 踩过的两个坑，记在这里免得重复：
@@ -107,7 +109,7 @@ internal static unsafe class MiniAudioInterop
     /// <c>ma_result ma_decoder_seek_to_pcm_frame(ma_decoder* pDecoder, ma_uint64 frameIndex)</c>
     ///
     /// 帧号按输出格式算（48k / 双声道）。后端会把它换算成源字节偏移，
-    /// 再回调我们注册的 onSeek——所以 <see cref="StreamBuffer.TrySeekTo"/> 必须能跳过去。
+    /// 再回调我们注册的 onSeek——所以 <see cref="AudioSource.Seek"/> 必须能跳过去。
     /// </summary>
     [DllImport(Lib, EntryPoint = "ma_decoder_seek_to_pcm_frame", CallingConvention = CallingConvention.Cdecl)]
     public static extern MaResult DecoderSeekToPcmFrame(void* decoder, ulong frameIndex);
@@ -147,12 +149,10 @@ internal static unsafe class MiniAudioInterop
     /// 前三个字段之后全部留零 —— 零在 miniaudio 里就是默认值
     ///（编码格式自动识别、无抖动、默认分配器）。
     /// </summary>
-    public static void* CreateDecoderConfig(int sampleRate, int channels)
+    public static void InitDecoderConfig(void* config, int sampleRate, int channels)
     {
-        var config = NativeMemory.AllocZeroed(DecoderConfigSize);
         *(int*)(byte*)config = (int)MaFormat.F32;
         *(uint*)((byte*)config + 4) = (uint)channels;
         *(uint*)((byte*)config + 8) = (uint)sampleRate;
-        return config;
     }
 }
