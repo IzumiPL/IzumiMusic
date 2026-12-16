@@ -8,12 +8,14 @@ using Avalonia.Interactivity;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
-using IzumiMusic.Services.QQMusic;
-using IzumiMusic.Models;
-using IzumiMusic.ViewModels;
-using IzumiMusic.ViewModels.Pages;
+using Lunote.Models;
+using Lunote.Services.QQMusic;
+using Lunote.ViewModels;
+using Lunote.ViewModels.Pages;
+using Lunote.Views;
+using Lunote.Views.Controls;
 
-namespace IzumiMusic.Cli;
+namespace Lunote.Cli;
 
 /// <summary>
 /// 把主窗口渲染成 PNG 后退出。
@@ -242,7 +244,7 @@ public static class UiShot
 
             await Dispatcher.UIThread.InvokeAsync(() =>
             {
-                var view = window.GetVisualDescendants().OfType<IzumiMusic.Views.Controls.LyricsView>()
+                var view = window.GetVisualDescendants().OfType<LyricsView>()
                     .FirstOrDefault();
                 view?.DumpLayout();
             });
@@ -252,7 +254,7 @@ public static class UiShot
             {
                 await Dispatcher.UIThread.InvokeAsync(() =>
                 {
-                    var view = window.GetVisualDescendants().OfType<IzumiMusic.Views.Controls.LyricsView>()
+                    var view = window.GetVisualDescendants().OfType<LyricsView>()
                         .FirstOrDefault();
                     view?.ScrollForCheck(0);
                 });
@@ -261,7 +263,7 @@ public static class UiShot
                 await Dispatcher.UIThread.InvokeAsync(() =>
                 {
                     Console.WriteLine("用户滚动后：");
-                    window.GetVisualDescendants().OfType<IzumiMusic.Views.Controls.LyricsView>()
+                    window.GetVisualDescendants().OfType<LyricsView>()
                         .FirstOrDefault()?.DumpLayout();
                 });
 
@@ -269,7 +271,7 @@ public static class UiShot
                 await Dispatcher.UIThread.InvokeAsync(() =>
                 {
                     Console.WriteLine("恢复跟随后：");
-                    window.GetVisualDescendants().OfType<IzumiMusic.Views.Controls.LyricsView>()
+                    window.GetVisualDescendants().OfType<LyricsView>()
                         .FirstOrDefault()?.DumpLayout();
                 });
             }
@@ -285,7 +287,7 @@ public static class UiShot
             {
                 var extra = (Application.Current?.ApplicationLifetime as
                         Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime)
-                    ?.Windows.OfType<IzumiMusic.Views.DesktopLyricsWindow>()
+                    ?.Windows.OfType<DesktopLyricsWindow>()
                     .FirstOrDefault();
 
                 if (extra is null)
@@ -322,7 +324,7 @@ public static class UiShot
         }
 
         // 托盘：原生菜单没法截图，只能把标题打出来看文案。
-        if (Program.TrayCheckMode && window is IzumiMusic.Views.MainWindow shell)
+        if (Program.TrayCheckMode && window is MainWindow shell)
         {
             Console.WriteLine("托盘菜单（桌面歌词关）：");
             foreach (var line in shell.DumpTrayHeaders())

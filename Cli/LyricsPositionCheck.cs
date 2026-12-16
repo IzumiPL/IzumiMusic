@@ -6,11 +6,11 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Threading;
-using IzumiMusic.Services;
-using IzumiMusic.ViewModels;
-using IzumiMusic.Views;
+using Lunote.Services;
+using Lunote.ViewModels;
+using Lunote.Views;
 
-namespace IzumiMusic.Cli;
+namespace Lunote.Cli;
 
 /// <summary>
 /// 验证桌面歌词「记住最后显示位置」的完整链路：

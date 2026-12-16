@@ -1,8 +1,8 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:pvm="using:IzumiMusic.ViewModels.Pages"
-             xmlns:ctl="using:IzumiMusic.Views.Controls"
-             x:Class="IzumiMusic.Views.Pages.SearchPage"
+             xmlns:pvm="using:Lunote.ViewModels.Pages"
+             xmlns:ctl="using:Lunote.Views.Controls"
+             x:Class="Lunote.Views.Pages.SearchPage"
              x:DataType="pvm:SearchPageViewModel">
 
     <Grid RowDefinitions="Auto,*">

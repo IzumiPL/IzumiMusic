@@ -1,7 +1,7 @@
 import os
 
 def main():
-    PATH = "C:\Projects\C#\IzumiMusic\README.md"
+    PATH = "C:\Projects\C#\Lunote\README.md"
     with open(PATH, "r", encoding="utf-8") as file:
         content = file.readlines()
     

@@ -14,15 +14,15 @@ using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
-using IzumiMusic.Messaging;
-using IzumiMusic.Models;
-using IzumiMusic.Services;
-using IzumiMusic.ViewModels;
-using IzumiMusic.Views.Controls;
 using IzumiUI.Controls;
 using IzumiUI.Styling;
+using Lunote.Messaging;
+using Lunote.Models;
+using Lunote.Services;
+using Lunote.ViewModels;
+using Lunote.Views.Controls;
 
-namespace IzumiMusic.Views;
+namespace Lunote.Views;
 
 /// <summary>
 /// 播放岛: 无边框置顶的小窗, 收起时是一条 55 高的胶囊.

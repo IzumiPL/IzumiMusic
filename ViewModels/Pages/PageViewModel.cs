@@ -5,13 +5,13 @@ using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using IzumiMusic.Messaging;
-using IzumiMusic.Models;
-using IzumiMusic.Services;
-using IzumiMusic.Services.Runtime;
-using IzumiMusic.Utils;
+using Lunote.Messaging;
+using Lunote.Models;
+using Lunote.Services;
+using Lunote.Services.Runtime;
+using Lunote.Utils;
 
-namespace IzumiMusic.ViewModels.Pages;
+namespace Lunote.ViewModels.Pages;
 
 /// <summary>
 /// 一个页面的 ViewModel。

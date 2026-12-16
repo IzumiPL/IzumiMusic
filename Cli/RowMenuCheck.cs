@@ -5,12 +5,12 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media.Imaging;
 using Avalonia.VisualTree;
-using IzumiMusic.Models;
-using IzumiMusic.ViewModels;
-using IzumiMusic.Views;
-using IzumiMusic.Views.Controls;
+using Lunote.Models;
+using Lunote.ViewModels;
+using Lunote.Views;
+using Lunote.Views.Controls;
 
-namespace IzumiMusic.Cli;
+namespace Lunote.Cli;
 
 /// <summary>
 /// 把曲目行的右键菜单搭出来, 逐项打印, 并且真的打开一次量尺寸。

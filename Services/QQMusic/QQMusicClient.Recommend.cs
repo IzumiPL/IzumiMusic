@@ -6,9 +6,9 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
-using IzumiMusic.Models;
+using Lunote.Models;
 
-namespace IzumiMusic.Services.QQMusic;
+namespace Lunote.Services.QQMusic;
 
 /// <summary>推荐流里的一个模块：接口给的个性化标题 + 一批歌。</summary>
 public sealed record RecommendSection(string Title, IReadOnlyList<Track> Tracks)

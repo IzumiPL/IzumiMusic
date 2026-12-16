@@ -6,9 +6,9 @@ using System.Text;
 using System.Threading.Tasks;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
-using IzumiMusic.ViewModels;
+using Lunote.ViewModels;
 
-namespace IzumiMusic.Services.MediaSession;
+namespace Lunote.Services.MediaSession;
 
 /// <summary>
 /// 把播放器的状态推给系统媒体卡，再把系统那边的操作接回播放器。

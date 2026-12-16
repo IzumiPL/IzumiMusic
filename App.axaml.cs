@@ -7,12 +7,12 @@ using Avalonia.Styling;
 using Avalonia.Threading;
 #if DEBUG
 #endif
-using IzumiMusic.Services;
-using IzumiMusic.Utils;
-using IzumiMusic.ViewModels;
-using IzumiMusic.Views;
+using Lunote.Services;
+using Lunote.Utils;
+using Lunote.ViewModels;
+using Lunote.Views;
 
-namespace IzumiMusic;
+namespace Lunote;
 
 public partial class App : Application
 {

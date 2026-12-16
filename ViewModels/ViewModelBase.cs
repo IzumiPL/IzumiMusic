@@ -1,6 +1,6 @@
 ﻿using CommunityToolkit.Mvvm.ComponentModel;
 
-namespace IzumiMusic.ViewModels;
+namespace Lunote.ViewModels;
 
 public abstract class ViewModelBase : ObservableObject
 {

@@ -2,7 +2,7 @@ using System;
 using System.Runtime.InteropServices;
 using Avalonia.Controls;
 
-namespace IzumiMusic.Platform.Windows;
+namespace Lunote.Platform.Windows;
 
 public static class WindowExtensions
 {

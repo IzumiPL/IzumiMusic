@@ -7,9 +7,9 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
-using IzumiMusic.Models;
+using Lunote.Models;
 
-namespace IzumiMusic.Services.QQMusic;
+namespace Lunote.Services.QQMusic;
 
 /// <summary>
 /// QQ 音乐最小客户端：musicu.fcg 的 JSON-RPC 信封 + 搜索 + 歌曲详情 + 播放地址。

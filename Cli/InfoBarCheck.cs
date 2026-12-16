@@ -5,13 +5,13 @@ using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
-using IzumiMusic.Messaging;
-using IzumiMusic.Services;
-using IzumiMusic.Services.QQMusic;
-using IzumiMusic.ViewModels;
+using Lunote.Messaging;
 using IzumiUI.Controls;
+using Lunote.Services;
+using Lunote.Services.QQMusic;
+using Lunote.ViewModels;
 
-namespace IzumiMusic.Cli;
+namespace Lunote.Cli;
 
 /// <summary>
 /// 验证提示条的几条规矩：

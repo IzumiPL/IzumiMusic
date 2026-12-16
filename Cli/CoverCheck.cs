@@ -3,13 +3,13 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
-using IzumiMusic.Models;
-using IzumiMusic.Services;
-using IzumiMusic.Services.QQMusic;
-using IzumiMusic.ViewModels;
+using Lunote.Models;
+using Lunote.Services;
+using Lunote.Services.QQMusic;
+using Lunote.ViewModels;
 using SkiaSharp;
 
-namespace IzumiMusic.Cli;
+namespace Lunote.Cli;
 
 /// <summary>
 /// 歌单封面同步到账号的端到端检查。

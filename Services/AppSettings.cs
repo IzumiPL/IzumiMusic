@@ -6,11 +6,11 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Avalonia.Controls;
 using Avalonia.Layout;
-using IzumiMusic.Services.QQMusic;
-using IzumiMusic.Models;
-using IzumiMusic.Views;
+using Lunote.Models;
+using Lunote.Services.QQMusic;
+using Lunote.Views;
 
-namespace IzumiMusic.Services;
+namespace Lunote.Services;
 
 /// <summary>
 /// 本地偏好设置：默认音质、主题、音量。
@@ -150,7 +150,7 @@ public sealed class AppSettings
     public int CacheLimitMb { get; set; } = 1024;
 
     /// <summary>
-    /// 缓存目录。空串表示用默认位置（本地应用数据目录下的 IzumiMusic/Cache）。
+    /// 缓存目录。空串表示用默认位置（本地应用数据目录下的 Lunote/Cache）。
     ///
     /// 存绝对路径：用户可能把缓存挪到另一块盘上。路径不可用（盘没挂上）时
     /// <see cref="CacheStore.Root"/> 会退回默认位置，不会因为配置里写错就播不了歌。
@@ -164,7 +164,7 @@ public sealed class AppSettings
             var root = Environment.GetFolderPath(
                 Environment.SpecialFolder.ApplicationData,
                 Environment.SpecialFolderOption.Create);
-            return System.IO.Path.Combine(root, "IzumiMusic", FileName);
+            return System.IO.Path.Combine(root, "Lunote", FileName);
         }
     }
 

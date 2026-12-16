@@ -5,12 +5,12 @@ using Avalonia;
 using Avalonia.Layout;
 using Avalonia.Styling;
 using Avalonia.Threading;
-using IzumiMusic.Services;
-using IzumiMusic.Services.QQMusic;
-using IzumiMusic.ViewModels;
-using IzumiMusic.ViewModels.Pages;
+using Lunote.Services;
+using Lunote.Services.QQMusic;
+using Lunote.ViewModels;
+using Lunote.ViewModels.Pages;
 
-namespace IzumiMusic.Cli;
+namespace Lunote.Cli;
 
 /// <summary>
 /// 验证「设置页显示的值」和「程序真正用的值」是同一个。

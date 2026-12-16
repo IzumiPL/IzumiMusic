@@ -1,10 +1,10 @@
 using System;
 using System.Linq;
 using System.Threading.Tasks;
-using IzumiMusic.Services.QQMusic;
-using IzumiMusic.Models;
+using Lunote.Models;
+using Lunote.Services.QQMusic;
 
-namespace IzumiMusic.Cli;
+namespace Lunote.Cli;
 
 /// <summary>
 /// 账号相关的命令行入口。界面没开也能查状态 / 试播会员曲，

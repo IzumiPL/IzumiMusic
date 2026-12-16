@@ -7,7 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using SkiaSharp;
 
-namespace IzumiMusic.Services.QQMusic;
+namespace Lunote.Services.QQMusic;
 
 /// <summary>
 /// 歌单编辑: 改名 / 改简介 / 换封面。

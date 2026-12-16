@@ -4,7 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Media;
 using IzumiUI.Controls;
 
-namespace IzumiMusic.Views.Dialogs;
+namespace Lunote.Views.Dialogs;
 
 /// <summary>
 /// 确认 / 输入这类「问一句就走」的小弹窗。

@@ -5,7 +5,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
 
-namespace IzumiMusic.Views.Controls;
+namespace Lunote.Views.Controls;
 
 /// <summary>
 /// 可点击 / 可拖动的播放进度条。

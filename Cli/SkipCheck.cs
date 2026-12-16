@@ -1,10 +1,10 @@
 using System;
 using System.Linq;
 using System.Threading.Tasks;
-using IzumiMusic.Models;
-using IzumiMusic.ViewModels;
+using Lunote.Models;
+using Lunote.ViewModels;
 
-namespace IzumiMusic.Cli;
+namespace Lunote.Cli;
 
 /// <summary>
 /// 「一首放不出来就自动接上下一首」。

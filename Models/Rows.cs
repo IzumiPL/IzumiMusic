@@ -4,11 +4,11 @@ using System.Threading.Tasks;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
-using IzumiMusic.Services;
-using IzumiMusic.Services.QQMusic;
 using IzumiUI.Icons;
+using Lunote.Services;
+using Lunote.Services.QQMusic;
 
-namespace IzumiMusic.Models;
+namespace Lunote.Models;
 
 /// <summary>左侧导航对应的页面。<see cref="Search"/> 不在导航里，搜索时临时切过去。</summary>
 public enum MusicPage

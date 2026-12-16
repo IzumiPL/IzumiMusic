@@ -6,7 +6,7 @@ using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace IzumiMusic.Services.QQMusic;
+namespace Lunote.Services.QQMusic;
 
 /// <summary>扫码过程中的状态。只有 <see cref="Confirmed"/> / <see cref="Expired"/> / <see cref="Failed"/> 是终态。</summary>
 public enum QrState

@@ -5,7 +5,7 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace IzumiMusic.Services;
+namespace Lunote.Services;
 
 /// <summary>
 /// 单实例闸门：保证点桌面图标、点系统媒体卡上的应用名，都不会再起第二个进程，
@@ -52,7 +52,7 @@ public sealed class SingleInstance : IDisposable
     /// 调用方自己负责 post 回 UI 线程（这里不引 Avalonia，方便自检单独跑）。
     /// </summary>
     /// <param name="name">
-    /// socket 文件名。默认 <c>izumimusic.sock</c>；自检用另一个名字，
+    /// socket 文件名。默认 <c>Lunote.sock</c>；自检用另一个名字，
     /// 免得把用户正开着的实例当成「上一次自检」。
     /// </param>
     public static AcquireResult TryAcquire(Action onActivate, out SingleInstance? instance, string? name = null)
@@ -231,13 +231,13 @@ public sealed class SingleInstance : IDisposable
         // XDG_RUNTIME_DIR 本身按用户隔离（/run/user/1000），直接放里面最稳；
         // 没有它时才退到临时目录，这时必须带用户名，否则同机两个用户会把对方当成「已有实例」。
         if (!string.IsNullOrEmpty(runtime) && Directory.Exists(runtime))
-            return Path.Combine(runtime, name ?? "izumimusic.sock");
+            return Path.Combine(runtime, name ?? "Lunote.sock");
 
         var user = Environment.UserName;
         if (string.IsNullOrEmpty(user))
             user = "user";
 
-        var file = string.IsNullOrEmpty(name) ? $"izumimusic-{user}.sock" : $"{name}-{user}.sock";
+        var file = string.IsNullOrEmpty(name) ? $"Lunote-{user}.sock" : $"{name}-{user}.sock";
         return Path.Combine(Path.GetTempPath(), file);
     }
 

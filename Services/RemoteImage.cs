@@ -7,7 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Media.Imaging;
 
-namespace IzumiMusic.Services;
+namespace Lunote.Services;
 
 /// <summary>
 /// 远程图片（歌单封面、账号头像）的下载与缓存。

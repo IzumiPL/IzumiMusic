@@ -1,7 +1,7 @@
 using System.Text.Json.Serialization;
-using IzumiMusic.Services.QQMusic;
+using Lunote.Services.QQMusic;
 
-namespace IzumiMusic.Services;
+namespace Lunote.Services;
 
 /// <summary>
 /// 配置文件的序列化元数据，由源生成器在编译期产出。

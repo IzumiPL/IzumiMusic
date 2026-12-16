@@ -5,12 +5,12 @@ using System.Reflection;
 using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Threading;
-using IzumiMusic.Services;
-using IzumiMusic.ViewModels;
-using IzumiMusic.ViewModels.Pages;
-using IzumiMusic.Views;
+using Lunote.Services;
+using Lunote.ViewModels;
+using Lunote.ViewModels.Pages;
+using Lunote.Views;
 
-namespace IzumiMusic.Cli;
+namespace Lunote.Cli;
 
 /// <summary>
 /// 验证关闭行为全链路：默认值必须是收进托盘；而「当前值」（可能被用户在设置页改过）

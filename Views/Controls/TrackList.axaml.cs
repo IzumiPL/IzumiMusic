@@ -10,13 +10,13 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
-using IzumiMusic.Messaging;
-using IzumiMusic.Models;
-using IzumiMusic.Services.Runtime;
 using IzumiUI.Controls;
 using IzumiUI.Windowing;
+using Lunote.Messaging;
+using Lunote.Models;
+using Lunote.Services.Runtime;
 
-namespace IzumiMusic.Views.Controls;
+namespace Lunote.Views.Controls;
 
 /// <summary>
 /// 曲目表视图。

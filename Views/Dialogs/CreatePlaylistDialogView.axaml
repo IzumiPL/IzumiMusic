@@ -1,8 +1,8 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ui="https://izumiui.dev"
-             xmlns:vm="using:IzumiMusic.ViewModels"
-             x:Class="IzumiMusic.Views.Dialogs.CreatePlaylistDialogView"
+             xmlns:vm="using:Lunote.ViewModels"
+             x:Class="Lunote.Views.Dialogs.CreatePlaylistDialogView"
              x:DataType="vm:MainViewModel">
 
     <!--  新建歌单表单。按钮由外层的 ActionDialog 提供，这里只有输入、封面与报错。  -->

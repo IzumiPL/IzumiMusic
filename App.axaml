@@ -1,8 +1,8 @@
 <Application
   RequestedThemeVariant="Default"
-  x:Class="IzumiMusic.App"
+  x:Class="Lunote.App"
   xmlns="https://github.com/avaloniaui"
-  xmlns:local="using:IzumiMusic"
+  xmlns:local="using:Lunote"
   xmlns:ui="clr-namespace:IzumiUI.Styling;assembly=IzumiUI"
   xmlns:wnd="clr-namespace:IzumiUI.Windowing;assembly=IzumiUI"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">

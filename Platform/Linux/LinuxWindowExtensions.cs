@@ -2,7 +2,7 @@ using System;
 using System.Runtime.InteropServices;
 using Avalonia.Controls;
 
-namespace IzumiMusic.Platform.Linux;
+namespace Lunote.Platform.Linux;
 
 public class LinuxWindowExtensions
 {

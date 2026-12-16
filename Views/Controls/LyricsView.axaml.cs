@@ -8,10 +8,10 @@ using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
-using IzumiMusic.Messaging;
 using IzumiUI.Styling;
+using Lunote.Messaging;
 
-namespace IzumiMusic.Views.Controls;
+namespace Lunote.Views.Controls;
 
 /// <summary>
 /// 播放页歌词视图。

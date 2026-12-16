@@ -5,7 +5,7 @@ using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Threading;
 
-namespace IzumiMusic.Controls;
+namespace Lunote.Controls;
 
 /// <summary>
 /// 律动条: 几根竖条按各自的节奏上下跳, 用来表示 "正在响".

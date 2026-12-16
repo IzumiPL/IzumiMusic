@@ -4,10 +4,10 @@ using System.Collections.ObjectModel;
 using System.IO;
 using System.Linq;
 using Avalonia.Media.Imaging;
-using IzumiMusic.Models;
-using IzumiMusic.Services.QQMusic;
+using Lunote.Services.QQMusic;
+using Lunote.Models;
 
-namespace IzumiMusic.Services.Runtime;
+namespace Lunote.Services.Runtime;
 
 /// <summary>
 /// 账号快照。页面只关心「登没登录、叫什么名字」，

@@ -1,7 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:vm="using:IzumiMusic.ViewModels"
-             x:Class="IzumiMusic.Views.Dialogs.RenamePlaylistDialogView"
+             xmlns:vm="using:Lunote.ViewModels"
+             x:Class="Lunote.Views.Dialogs.RenamePlaylistDialogView"
              x:DataType="vm:MainViewModel">
 
     <!--  改歌单名表单。标题由 ActionDialog 提供（带原歌单名），这里只有输入与报错。  -->

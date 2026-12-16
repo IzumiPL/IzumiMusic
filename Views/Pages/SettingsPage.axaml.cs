@@ -2,15 +2,15 @@ using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
-using IzumiMusic.Messaging;
-using IzumiMusic.Services;
 // 只为了认出目录行那个数据项的类型（Tag 上挂的是 LocalFolderRow），
 // 不在这里取任何 ViewModel 实例。
-using IzumiMusic.ViewModels.Pages;
-using IzumiMusic.Views.Dialogs;
 using IzumiUI.Controls;
+using Lunote.Messaging;
+using Lunote.Services;
+using Lunote.ViewModels.Pages;
+using Lunote.Views.Dialogs;
 
-namespace IzumiMusic.Views.Pages;
+namespace Lunote.Views.Pages;
 
 /// <summary>
 /// 设置页：音质、主题、本地音乐与账号。

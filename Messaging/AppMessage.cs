@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using CommunityToolkit.Mvvm.Messaging;
-using IzumiMusic.Models;
+using Lunote.Models;
 
-namespace IzumiMusic.Messaging;
+namespace Lunote.Messaging;
 
 /// <summary>
 /// 应用内唯一的消息通道。

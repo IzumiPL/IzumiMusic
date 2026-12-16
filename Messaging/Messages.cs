@@ -1,11 +1,11 @@
 using System.Collections.Generic;
 using Avalonia.Controls;
 using Avalonia.Media.Imaging;
-using IzumiMusic.Models;
-using IzumiMusic.Services.QQMusic;
-using IzumiMusic.Views;
+using Lunote.Models;
+using Lunote.Services.QQMusic;
+using Lunote.Views;
 
-namespace IzumiMusic.Messaging;
+namespace Lunote.Messaging;
 
 /// <summary>由 View 开的三种弹窗。ViewModel 只说「要开哪个」，不碰窗口。</summary>
 public enum DialogKind

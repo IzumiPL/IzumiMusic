@@ -6,10 +6,10 @@ using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
-using IzumiMusic.Services;
-using IzumiMusic.ViewModels;
+using Lunote.Services;
+using Lunote.ViewModels;
 
-namespace IzumiMusic.Cli;
+namespace Lunote.Cli;
 
 /// <summary>
 /// 验证音量改成 <c>int 0–100</c> 之后整条链路还对得上：

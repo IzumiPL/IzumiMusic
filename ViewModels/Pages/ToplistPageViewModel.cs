@@ -3,11 +3,11 @@ using System.Linq;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using IzumiMusic.Messaging;
-using IzumiMusic.Models;
-using IzumiMusic.Services.QQMusic;
+using Lunote.Messaging;
+using Lunote.Models;
+using Lunote.Services.QQMusic;
 
-namespace IzumiMusic.ViewModels.Pages;
+namespace Lunote.ViewModels.Pages;
 
 /// <summary>
 /// 排行榜：左边一排榜单胶囊，选中哪个就拉哪张榜。

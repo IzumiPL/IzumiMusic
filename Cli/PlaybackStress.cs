@@ -1,10 +1,10 @@
 using System;
 using System.Linq;
 using System.Threading.Tasks;
-using IzumiMusic.ViewModels;
-using IzumiMusic.Models;
+using Lunote.Models;
+using Lunote.ViewModels;
 
-namespace IzumiMusic.Cli;
+namespace Lunote.Cli;
 
 /// <summary>
 /// 播放稳定性回归测试：按顺序播若干首，再模拟快速连点。

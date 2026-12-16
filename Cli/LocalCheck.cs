@@ -6,14 +6,14 @@ using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
-using IzumiMusic.Messaging;
-using IzumiMusic.Models;
-using IzumiMusic.Services;
-using IzumiMusic.ViewModels;
-using IzumiMusic.Views;
 using IzumiUI.Controls;
+using Lunote.Messaging;
+using Lunote.Models;
+using Lunote.Services;
+using Lunote.ViewModels;
+using Lunote.Views;
 
-namespace IzumiMusic.Cli;
+namespace Lunote.Cli;
 
 /// <summary>
 /// 本地音乐多目录回归：
@@ -182,7 +182,7 @@ public static class LocalCheck
 
             // 走设置页同一条入口加第一条目录（会写盘、会触发 CollectionChanged）。
             var folder = LocalFolder.Create(
-                Path.Combine(Path.GetTempPath(), "IzumiMusic-LocalCheck"), "自检目录");
+                Path.Combine(Path.GetTempPath(), "Lunote-LocalCheck"), "自检目录");
             vm.AddLocalFolder(folder);
             await Task.Delay(450);
 

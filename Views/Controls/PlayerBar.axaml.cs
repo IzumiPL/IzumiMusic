@@ -11,14 +11,14 @@ using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
-using IzumiMusic.Messaging;
-using IzumiMusic.Models;
-using IzumiMusic.Services;
-using IzumiMusic.Services.Runtime;
 using IzumiUI.Controls;
 using IzumiUI.Styling;
+using Lunote.Messaging;
+using Lunote.Models;
+using Lunote.Services;
+using Lunote.Services.Runtime;
 
-namespace IzumiMusic.Views.Controls;
+namespace Lunote.Views.Controls;
 
 /// <summary>
 /// 底部播放条。主窗口和歌词页共用这一个控件，DataContext 都是外壳状态，

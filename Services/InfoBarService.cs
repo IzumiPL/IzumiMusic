@@ -1,7 +1,7 @@
 using Avalonia.Threading;
 using IzumiUI.Controls;
 
-namespace IzumiMusic.Services;
+namespace Lunote.Services;
 
 /// <summary>
 /// 全局提示条服务：只持有 <c>IzumiWindow</c> 模板里那台管理器，外加一组不带管理器的快捷方法。

@@ -3,15 +3,15 @@ using System.Diagnostics;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
-using IzumiMusic.ViewModels;
+using Lunote.ViewModels;
 
-namespace IzumiMusic.Cli;
+namespace Lunote.Cli;
 
 /// <summary>
 /// --notifycheck：验证系统媒体卡（Linux 的 MPRIS）这一层。
 ///
 /// 验四件事：
-/// 1) 进程真的在会话总线上挂了 <c>org.mpris.MediaPlayer2.IzumiMusic</c>，接口能自省；
+/// 1) 进程真的在会话总线上挂了 <c>org.mpris.MediaPlayer2.Lunote</c>，接口能自省；
 /// 2) 系统改属性（音量）能走到播放器，并且改完再读回来是新值——只写不读回来可能是自说自话；
 /// 3) 播一首歌之后 Metadata / PlaybackStatus 对得上；
 /// 4) 系统发 PlayPause 能真的把播放器暂停/恢复（反向链路）。
@@ -21,7 +21,7 @@ namespace IzumiMusic.Cli;
 /// </summary>
 public static class NotifyCheck
 {
-    private const string BusName = "org.mpris.MediaPlayer2.IzumiMusic";
+    private const string BusName = "org.mpris.MediaPlayer2.Lunote";
     private const string ObjectPath = "/org/mpris/MediaPlayer2";
     private const string Player = "org.mpris.MediaPlayer2.Player";
 
@@ -38,13 +38,13 @@ public static class NotifyCheck
 
         Console.WriteLine($"总线名已就位：{BusName}");
 
-        // 名字可能被「另一个还开着的 IzumiMusic」占着（用户自己开了一个、或上次自检没退干净）。
+        // 名字可能被「另一个还开着的 Lunote」占着（用户自己开了一个、或上次自检没退干净）。
         // 那种情况下后面读到的属性全是别人的，断言看着通过其实什么都没验，所以先比 PID。
         var owner = await Busctl(bus, $"status {BusName}");
         var ownerPid = OwnerPid(owner);
         if (ownerPid is { } pid && pid != Environment.ProcessId)
         {
-            Console.WriteLine($"总线名被另一个 IzumiMusic 实例（PID {pid}）占着，先把它关掉再跑自检。");
+            Console.WriteLine($"总线名被另一个 Lunote 实例（PID {pid}）占着，先把它关掉再跑自检。");
             return 11;
         }
 

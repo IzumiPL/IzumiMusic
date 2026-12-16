@@ -7,13 +7,13 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media.Imaging;
 using Avalonia.VisualTree;
-using IzumiMusic.Models;
-using IzumiMusic.Services;
-using IzumiMusic.Services.Runtime;
-using IzumiMusic.ViewModels;
-using IzumiMusic.Views.Controls;
+using Lunote.Models;
+using Lunote.Services;
+using Lunote.Services.Runtime;
+using Lunote.ViewModels;
+using Lunote.Views.Controls;
 
-namespace IzumiMusic.Cli;
+namespace Lunote.Cli;
 
 /// <summary>
 /// 「下次启动接着听」的回归：

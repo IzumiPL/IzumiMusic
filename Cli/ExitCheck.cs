@@ -5,10 +5,10 @@ using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Threading;
-using IzumiMusic.Services;
-using IzumiMusic.ViewModels;
+using Lunote.Services;
+using Lunote.ViewModels;
 
-namespace IzumiMusic.Cli;
+namespace Lunote.Cli;
 
 /// <summary>
 /// 真实复现「设置成退出程序 → 点标题栏 ✕」这条路径：

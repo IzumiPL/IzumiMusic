@@ -7,7 +7,7 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace IzumiMusic.Services;
+namespace Lunote.Services;
 
 /// <summary>
 /// 磁盘缓存：封面图、音频流都落在本地，下次打开不用重新下载。
@@ -68,7 +68,7 @@ public static class CacheStore
                     Environment.SpecialFolder.ApplicationData,
                     Environment.SpecialFolderOption.Create);
 
-            return Path.Combine(root, "IzumiMusic", "Cache");
+            return Path.Combine(root, "Lunote", "Cache");
         }
     }
 
@@ -216,6 +216,108 @@ public static class CacheStore
         {
             // 缓存写不进去只是下次还得再下，不该影响播放。
         }
+    }
+
+    /// <summary>
+    /// 为在线音频下载预留一条缓存槽位：返回「下载中的临时文件」和「收全后的正式文件」两个路径。
+    /// 缓存关闭、目录不属于我们或创建失败时返回 null，调用方退回系统临时目录。
+    ///
+    /// 临时文件与正式文件在同一个目录（同一卷），下载收全后直接原子重命名，
+    /// 不再把整首歌曲拷一份内存快照再写盘。
+    /// </summary>
+    public static AudioCacheSlot? TryReserveAudio(string key, string extension = ".bin")
+    {
+        if (!Enabled || string.IsNullOrEmpty(key))
+            return null;
+
+        try
+        {
+            var kindRoot = Path.Combine(Root, AudioKind);
+            if (!PrepareKind(kindRoot))
+                return null;
+
+            if (!extension.StartsWith('.'))
+                extension = "." + extension;
+
+            var final = PathOf(AudioKind, key, extension);
+            var folder = Path.GetDirectoryName(final);
+            if (folder is null)
+                return null;
+
+            Directory.CreateDirectory(folder);
+
+            // 带随机后缀：同一首歌被两个会话同时下载时各自写自己的临时文件，不会互相踩。
+            var temp = final + "." + Guid.NewGuid().ToString("N")[..8] + ".tmp";
+            return new AudioCacheSlot(temp, final);
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// 把下载完成的临时文件原子重命名为正式缓存文件。
+    /// 失败（被占用、权限不够）返回 false，调用方保留临时文件等销毁时清理。
+    /// </summary>
+    public static bool CommitAudio(AudioCacheSlot slot)
+    {
+        try
+        {
+            var folder = Path.GetDirectoryName(slot.FinalPath);
+            if (folder is not null)
+                Directory.CreateDirectory(folder);
+
+            File.Move(slot.TempPath, slot.FinalPath, overwrite: true);
+            return true;
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// 清理音频分区里超过指定年龄的 <c>.tmp</c> 残留文件（异常退出留下的半截下载）。
+    /// 正在播放的临时文件通常刚写完，年龄很小，不会被误删。
+    /// </summary>
+    public static int CleanupStaleTemps(TimeSpan olderThan)
+    {
+        var cutoff = DateTime.UtcNow - olderThan;
+        var removed = 0;
+
+        try
+        {
+            var folder = Path.Combine(Root, AudioKind);
+            if (!Directory.Exists(folder))
+                return 0;
+
+            // 不是我们的目录就别动里面任何东西。
+            if (!File.Exists(Path.Combine(folder, MarkerFile)) && !PrepareKind(folder))
+                return 0;
+
+            foreach (var file in Directory.EnumerateFiles(folder, "*.tmp", SearchOption.AllDirectories))
+            {
+                try
+                {
+                    if (new FileInfo(file).LastWriteTimeUtc > cutoff)
+                        continue;
+
+                    File.Delete(file);
+                    removed++;
+                }
+                catch (Exception)
+                {
+                    // 正在被别的会话写入或占用，留给下一轮。
+                }
+            }
+        }
+        catch (Exception)
+        {
+            // 清理失败不影响播放。
+        }
+
+        return removed;
     }
 
     /// <summary>删掉一个已知文件（解码器打不开的坏缓存之类）。</summary>
@@ -488,7 +590,7 @@ public static class CacheStore
     private static bool Claim(string folder)
     {
         Directory.CreateDirectory(folder);
-        File.WriteAllText(Path.Combine(folder, MarkerFile), "IzumiMusic cache\n");
+        File.WriteAllText(Path.Combine(folder, MarkerFile), "Lunote cache\n");
         return true;
     }
 
@@ -576,6 +678,9 @@ public readonly record struct CacheStats(long ImageBytes, long AudioBytes, int F
 {
     public long TotalBytes => ImageBytes + AudioBytes;
 }
+
+/// <summary>音频缓存槽位：下载中的临时文件与收全后的正式文件。</summary>
+public readonly record struct AudioCacheSlot(string TempPath, string FinalPath);
 
 /// <summary>一次「清除缓存」的结果。</summary>
 public readonly record struct CacheClearResult(long FreedBytes, int RemovedFiles);

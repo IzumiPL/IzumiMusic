@@ -3,10 +3,10 @@ using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
-using IzumiMusic.Messaging;
-using IzumiMusic.Services;
+using Lunote.Messaging;
+using Lunote.Services;
 
-namespace IzumiMusic.Views.Dialogs;
+namespace Lunote.Views.Dialogs;
 
 /// <summary>
 /// 新建歌单表单。文字输入和创建逻辑在外壳上, 这里多管一件事:

@@ -4,12 +4,12 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
-using IzumiMusic.Services;
-using IzumiMusic.Messaging;
-using IzumiMusic.Platform.Windows;
-using IzumiMusic.Platform.Linux;
+using Lunote.Messaging;
+using Lunote.Platform.Linux;
+using Lunote.Platform.Windows;
+using Lunote.Services;
 
-namespace IzumiMusic.Views;
+namespace Lunote.Views;
 
 public enum DesktopLyricsPosition
 {

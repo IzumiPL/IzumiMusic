@@ -1,6 +1,6 @@
 using Avalonia.Controls;
 
-namespace IzumiMusic.Views.Controls;
+namespace Lunote.Views.Controls;
 
 /// <summary>
 /// 曲目行首的「正在放」指示：三根小条，在放时跳动、暂停时冻住。

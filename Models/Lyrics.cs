@@ -1,6 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 
-namespace IzumiMusic.Models;
+namespace Lunote.Models;
 
 /// <summary>
 /// 一行歌词。时间点是绝对毫秒，界面只关心「现在唱到哪一行」。

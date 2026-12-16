@@ -1,4 +1,4 @@
-<h1 align="center">IzumiMusic</h1>
+<h1 align="center">Lunote</h1>
 
 基于 **Avalonia + IzumiUI** 的跨平台桌面音乐播放器,整合 QQ 音乐在线曲库与本地音乐在线歌曲和本地歌曲共用播放队列、播放控制及歌词界面
 
@@ -68,7 +68,7 @@
 
 ### 1. 启动与首次使用
 
-1. 启动 IzumiMusic
+1. 启动 Lunote
 2. 如果只想播放本地音乐,可以先进入设置,添加一个或多个音乐目录
 3. 如果需要使用 QQ 音乐在线曲库,进入登录页面,使用 QQ 或微信扫码登录
 4. 登录成功后返回首页,即可浏览推荐、搜索歌曲或打开个人歌单
@@ -109,7 +109,6 @@
 
 在播放歌曲并获取到歌词后,可以通过播放界面或全局快捷键显示 / 隐藏桌面歌词桌面歌词的字体、字号、颜色、行数和对齐方式可在设置中调整
 
-
 ### 6. 缓存设置
 
 磁盘缓存默认关闭启用后,应用可以缓存封面和完整音频资源,以减少重复请求
@@ -147,7 +146,7 @@ Linux 桌面环境需要可用的 D-Bus 会话总线启动应用后,兼容 MPRIS
 #### 1.1 接口与方法对照
 
 | 接口功能 | 实际实现方法 | 参数 | 返回类型 | 调用示例 |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | QQ 扫码登录 | `QqQrLogin.StartAsync()` | `CancellationToken` | `Task<QqQrLogin>` | `var login = await QqQrLogin.StartAsync();` |
 | QQ 扫码状态 | `PollOnceAsync()` | `CancellationToken` | `Task<QrStatus>` | `var status = await login.PollOnceAsync();` |
 | QQ 登录换取凭证 | `LoginByQqCodeAsync()` | `code` | `Task<AccountSession>` | `var account = await QQMusicClient.LoginByQqCodeAsync(code);` |
@@ -188,7 +187,7 @@ Linux 桌面环境需要可用的 D-Bus 会话总线启动应用后,兼容 MPRIS
 **QQ 扫码登录**
 
 ```csharp
-using IzumiMusic.Services.QQMusic;
+using Lunote.Services.QQMusic;
 
 // 1. 创建扫码登录会话
 using var login = await QqQrLogin.StartAsync();
@@ -233,8 +232,8 @@ if (QQMusicClient.IsLoggedIn)
 #### 1.3 搜索歌曲
 
 ```csharp
-using IzumiMusic.Services.QQMusic;
-using IzumiMusic.Models;
+using Lunote.Services.QQMusic;
+using Lunote.Models;
 
 // 搜索歌曲
 IReadOnlyList<Track> tracks =
@@ -264,7 +263,7 @@ var page2 = await QQMusicClient.SearchSongsAsync("周杰伦", 20, 2);
 #### 1.4 获取歌曲播放地址
 
 ```csharp
-using IzumiMusic.Services.QQMusic;
+using Lunote.Services.QQMusic;
 
 // 获取歌曲信息
 Track? detail = await QQMusicClient.SongDetailAsync(track);
@@ -291,7 +290,7 @@ if (detail is not null)
 支持的音质：
 
 | 枚举 | 音质 |
-|---|---|
+| --- | --- |
 | `Quality.Standard` | 128K MP3 |
 | `Quality.High` | 320K MP3 |
 | `Quality.Lossless` | FLAC 无损 |
@@ -514,8 +513,8 @@ AppMessage.Command(PlaybackCommandKind.Toggle);
 
 | 平台 | 配置目录 | 缓存目录 |
 | --- | --- | --- |
-| Windows | `%APPDATA%\\IzumiMusic\\` | `%LOCALAPPDATA%\\IzumiMusic\\Cache\\` |
-| Linux | 通常为 `~/.config/IzumiMusic/` | 通常为 `~/.local/share/IzumiMusic/Cache/` |
+| Windows | `%APPDATA%\\Lunote\\` | `%LOCALAPPDATA%\\Lunote\\Cache\\` |
+| Linux | 通常为 `~/.config/Lunote/` | 通常为 `~/.local/share/Lunote/Cache/` |
 
 请勿公开分享登录凭证或包含敏感请求信息的日志
 
@@ -539,17 +538,17 @@ AppMessage.Command(PlaybackCommandKind.Toggle);
 
 ```text
 Projects/
-├── IzumiMusic/
+├── Lunote/
 └── IzumiUI/
 ```
 
 ### 获取源码与启动 Debug 版本
 
 ```bash
-git clone --branch dev https://github.com/IzumiPL/IzumiMusic.git
+git clone --branch dev https://github.com/IzumiPL/Lunote.git
 git clone https://github.com/IzumiPL/IzumiUI.git
 
-cd IzumiMusic
+cd Lunote
 
 dotnet restore
 dotnet build -c Debug
@@ -629,7 +628,7 @@ Release 配置启用了裁剪及 Native AOT 相关选项Native AOT 发布需要�
 sudo ./Packaging/install-desktop.sh /usr/local/share
 
 # 指定应用可执行文件路径
-./Packaging/install-desktop.sh ~/.local/share /absolute/path/to/IzumiMusic
+./Packaging/install-desktop.sh ~/.local/share /absolute/path/to/Lunote
 ```
 
 脚本用于安装 `.desktop` 文件和应用图标桌面环境可能需要刷新应用索引或重新登录后显示更新内容
@@ -671,3 +670,4 @@ sudo ./Packaging/install-desktop.sh /usr/local/share
 ## 许可证
 
 本项目使用 [GNU General Public License v3.0](LICENSE)
+项目使用 [GNU General Public License v3.0](LICENSE)

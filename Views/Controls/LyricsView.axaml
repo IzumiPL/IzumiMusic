@@ -1,11 +1,11 @@
 <UserControl
-  x:Class="IzumiMusic.Views.Controls.LyricsView"
+  x:Class="Lunote.Views.Controls.LyricsView"
   x:DataType="vm:MainViewModel"
   xmlns="https://github.com/avaloniaui"
-  xmlns:ctl="using:IzumiMusic.Views.Controls"
-  xmlns:models="using:IzumiMusic.Models"
+  xmlns:ctl="using:Lunote.Views.Controls"
+  xmlns:models="using:Lunote.Models"
   xmlns:ui="https://izumiui.dev"
-  xmlns:vm="using:IzumiMusic.ViewModels"
+  xmlns:vm="using:Lunote.ViewModels"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
   <!--

@@ -2,10 +2,10 @@ using System;
 using System.Diagnostics.CodeAnalysis;
 using Avalonia.Controls;
 using Avalonia.Controls.Templates;
-using IzumiMusic.ViewModels.Pages;
-using IzumiMusic.Views.Pages;
+using Lunote.ViewModels.Pages;
+using Lunote.Views.Pages;
 
-namespace IzumiMusic;
+namespace Lunote;
 
 /// <summary>
 /// 页面 ViewModel → 页面视图。

@@ -2,10 +2,10 @@ using System;
 using System.Linq;
 using Avalonia;
 #if DEBUG
-using IzumiMusic.Cli;
+using Lunote.Cli;
 #endif
 
-namespace IzumiMusic;
+namespace Lunote;
 
 sealed class Program
 {
@@ -164,6 +164,9 @@ sealed class Program
 
     /// <summary>--singlecheck 时验证单实例闸门与桌面条目自动安装，不截图。</summary>
     public static bool SingleCheckMode { get; private set; }
+
+    /// <summary>--audiocheck 时验证 PCM 环形缓冲、本地播放 / Seek / 快速切歌的生命周期。</summary>
+    public static bool AudioCheckMode { get; private set; }
 #endif
 
     /// <summary>主窗口。App 建好窗口后挂到这里：单实例收到「又启动了一次」时靠它把窗口抬出来。</summary>
@@ -191,7 +194,8 @@ sealed class Program
         VolumeCheckMode || GradientCheckMode || CloseCheckMode || ExitCheckMode || HomeCheckMode ||
         LyricsPositionCheckMode || QueueCheckMode || SkipCheckMode || MemoryCheckMode ||
         EditCheckMode || CoverCheckMode || DeleteCheckMode || RadioCheckMode || CacheCheckMode ||
-        NotifyCheckMode || SingleCheckMode || SettingsCheckMode || PlaybackCheckMode || LikeCheckMode;
+        NotifyCheckMode || SingleCheckMode || SettingsCheckMode || PlaybackCheckMode || LikeCheckMode ||
+        AudioCheckMode;
 #else
     /// <summary>
     /// 发布版没有自检模式：恒假。
@@ -211,6 +215,37 @@ sealed class Program
 #if DEBUG
         // 下面这些命令行入口只在 Debug 版里存在：自检、截图、接口探针、账号工具。
         // 它们能绕过单实例闸门、能改本机配置、能往账号里写歌单，发布包里不该有。
+        if (args.Contains("--audiocheck"))
+        {
+            var files = args.SkipWhile(a => a != "--audiocheck").Skip(1)
+                .Where(a => !a.StartsWith("--", StringComparison.Ordinal))
+                .ToArray();
+            return AudioCheck.RunAsync(files).GetAwaiter().GetResult();
+        }
+
+        if (args.Contains("--audionetcheck"))
+        {
+            var query = args.SkipWhile(a => a != "--audionetcheck").Skip(1)
+                            .FirstOrDefault(a => !a.StartsWith("--", StringComparison.Ordinal))
+                        ?? "周杰伦";
+            return AudioNetCheck.RunAsync(query).GetAwaiter().GetResult();
+        }
+
+        if (args.Contains("--audiosoak"))
+        {
+            var values = args.SkipWhile(a => a != "--audiosoak").Skip(1)
+                .TakeWhile(a => !a.StartsWith("--", StringComparison.Ordinal))
+                .ToArray();
+            if (values.Length == 0)
+            {
+                Console.WriteLine("用法：dotnet run -- --audiosoak <音频文件> [观察秒数]");
+                return 2;
+            }
+
+            var seconds = values.Length > 1 && int.TryParse(values[1], out var parsed) ? parsed : 60;
+            return AudioSoak.RunAsync(values[0], seconds).GetAwaiter().GetResult();
+        }
+
         if (args.Contains("--selftest"))
         {
             var query = args.SkipWhile(a => a != "--selftest").Skip(1).FirstOrDefault() ?? "周杰伦";
@@ -578,6 +613,12 @@ sealed class Program
             if (args[i] == "--singlecheck")
             {
                 SingleCheckMode = true;
+                continue;
+            }
+
+            if (args[i] == "--audiocheck")
+            {
+                AudioCheckMode = true;
                 continue;
             }
 

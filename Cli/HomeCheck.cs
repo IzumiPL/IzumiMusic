@@ -7,12 +7,12 @@ using Avalonia.Controls;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
-using IzumiMusic.Models;
-using IzumiMusic.ViewModels;
-using IzumiMusic.ViewModels.Pages;
-using IzumiMusic.Views.Controls;
+using Lunote.ViewModels.Pages;
+using Lunote.Models;
+using Lunote.ViewModels;
+using Lunote.Views.Controls;
 
-namespace IzumiMusic.Cli;
+namespace Lunote.Cli;
 
 /// <summary>
 /// 验证首页 / 电台页两处回归：

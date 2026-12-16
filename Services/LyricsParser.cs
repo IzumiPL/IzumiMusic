@@ -2,9 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
-using IzumiMusic.Models;
+using Lunote.Models;
 
-namespace IzumiMusic.Services;
+namespace Lunote.Services;
 
 /// <summary>
 /// LRC 解析。QQ 音乐回的歌词是标准 LRC，但结构上比规范松散：
