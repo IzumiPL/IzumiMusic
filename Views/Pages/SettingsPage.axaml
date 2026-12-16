@@ -17,9 +17,8 @@
     - 候选很多（音质、系统字体）用 ComboBox，候选再多也不会撑破卡片。
   -->
   <UserControl.Styles>
-    <Style Selector="ui|SmoothScrollSnapViewer,
-       ScrollViewer">
-      <Setter Property="BringIntoViewOnFocusChange" Value="False"></Setter>
+    <Style Selector="ui|SmoothScrollSnapViewer,        ScrollViewer">
+      <Setter Property="BringIntoViewOnFocusChange" Value="False" />
     </Style>
   </UserControl.Styles>
 
@@ -29,10 +28,10 @@
 
     <ui:SmoothScrollViewer
       BringIntoViewOnFocusChange="False"
-      Offset="{Binding OffSet, Mode=TwoWay}"
       Grid.Row="1"
       HorizontalScrollBarVisibility="Disabled"
       Margin="0,0,0,10"
+      Offset="{Binding OffSet, Mode=TwoWay}"
       VerticalScrollBarVisibility="Auto">
       <StackPanel Margin="0,0,6,8" Spacing="18">
 
@@ -245,7 +244,10 @@
                 Width="42" />
             </StackPanel>
           </ui:GroupHeaderCardItem>
-          <ui:GroupHeaderCardItem Description="设置桌面歌词相对屏幕的对齐方式(暂只支持固定位置...)" Header="桌面歌词对齐方式" IconSource="{x:Static ui:IzumiIcon.Alignment}">
+          <ui:GroupHeaderCardItem
+            Description="设置桌面歌词相对屏幕的对齐方式(暂只支持固定位置...)"
+            Header="桌面歌词对齐方式"
+            IconSource="{x:Static ui:IzumiIcon.Alignment}">
             <ComboBox
               ItemsSource="{Binding DesktopLyricsPositions}"
               MinWidth="190"
@@ -266,10 +268,11 @@
         </ui:GroupHeaderCard>
 
         <ui:GroupHeaderCard Header="播放岛">
-          <ui:GroupHeaderCardItem Header="背景样式" Description="调整播放岛背景样式">
-            <ComboBox MinWidth="190" ItemsSource="{Binding PlayIslandBackgroundStyles}"
-                      SelectedItem="{Binding CurrentPlayIslandBackgroundStyle}"
-                      ></ComboBox>
+          <ui:GroupHeaderCardItem Description="调整播放岛背景样式" Header="背景样式">
+            <ComboBox
+              ItemsSource="{Binding PlayIslandBackgroundStyles}"
+              MinWidth="190"
+              SelectedItem="{Binding CurrentPlayIslandBackgroundStyle}" />
           </ui:GroupHeaderCardItem>
         </ui:GroupHeaderCard>
 
@@ -422,7 +425,7 @@
                     </DataTemplate>
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>
-
+ 
                 <TextBlock
                   FontSize="12"
                   Foreground="{DynamicResource ForegroundTertiaryBrush}"
@@ -562,14 +565,20 @@
         </ui:ExpanderSettingCard>
 
         <ui:SettingCard
-          Description="只保存在本机，退出登录即删除"
+          Description="{Binding ConfigPath}"
           Header="登录凭证"
           IconSource="{x:Static ui:IzumiIcon.Key}"
           Margin="0,-10,0,0">
-          <SelectableTextBlock
+          <ui:PushButton
+            Classes="primary"
+            Command="{Binding OpenConfigPathCommand}"
+            Content="打开文件夹"
             HorizontalAlignment="Right"
-            Text="{Binding ConfigPath}"
             VerticalAlignment="Center" />
+          <!--  <SelectableTextBlock  -->
+          <!--  HorizontalAlignment="Right"  -->
+          <!--  Text="{Binding ConfigPath}"  -->
+          <!--  VerticalAlignment="Center" />  -->
         </ui:SettingCard>
       </StackPanel>
     </ui:SmoothScrollViewer>
