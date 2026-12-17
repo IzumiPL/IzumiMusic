@@ -1,6 +1,16 @@
+<p align="center">
+  <img width="18%" align="center" src="Assets/app.png" alt="logo">
+</p >
+
 <h1 align="center">Lunote</h1>
 
-基于 **Avalonia + IzumiUI** 的跨平台桌面音乐播放器,整合 QQ 音乐在线曲库与本地音乐在线歌曲和本地歌曲共用播放队列、播放控制及歌词界面
+<div align="center">
+
+[![MIT](https://img.shields.io/badge/License-GPL-blue?color=#4ec820)](LICENSE)
+[![Avalonia](https://img.shields.io/badge/Avalonia-(12.1.4)-blue?color=%238b44ac)](https://avaloniaui.net/)
+[![Platform](https://img.shields.io/badge/Platform-Win32%20%7C%20Linux%20%7C%20macOS-00aff1)](https://github.com/IzumiPL/Lunote)
+
+</div>
 
 ![gallery](/LyricsView.png)
 
@@ -340,6 +350,7 @@ var toplist = await QQMusicClient.GetToplistSongsAsync(
     begin: 0
 );
 ```
+
 获取排行榜列表：
 
 ```csharp
@@ -669,4 +680,3 @@ sudo ./Packaging/install-desktop.sh /usr/local/share
 ## 许可证
 
 本项目使用 [GNU General Public License v3.0](LICENSE)
-
