@@ -159,22 +159,33 @@
                 x:Name="LyricTrack">
                 <ItemsControl.ItemsPanel>
                   <ItemsPanelTemplate>
-                    <StackPanel />
+                    <StackPanel Spacing="12" />
                   </ItemsPanelTemplate>
                 </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="models:LyricLine">
-                    <TextBlock
-                      Classes="lyricLine"
-                      Classes.current="{Binding IsCurrent}"
-                      Height="52"
-                      PropertyChanged="OnLyricLineFontSizeChanged"
-                      HorizontalAlignment="{DynamicResource LyricsHorizontalAlignment}"
-                      Text="{Binding Text}"
-                      TextAlignment="Center"
-                      TextTrimming="CharacterEllipsis"
-                      VerticalAlignment="Center" >
-                      </TextBlock>
+                    <StackPanel>
+                      <TextBlock
+                        Classes="lyricLine"
+                        Classes.current="{Binding IsCurrent}"
+                        PropertyChanged="OnLyricLineFontSizeChanged"
+                        Padding="0 8 0 0"
+                        HorizontalAlignment="{DynamicResource LyricsHorizontalAlignment}"
+                        Text="{Binding Text}"
+                        TextAlignment="Center"
+                        TextTrimming="CharacterEllipsis"
+                        VerticalAlignment="Center" />
+                      <TextBlock
+                        Classes="lyricTranslation"
+                        Classes.current="{Binding IsCurrent}"
+                        Height="24"
+                        IsVisible="{Binding IsTranslationVisible}"
+                        PropertyChanged="OnLyricTranslationFontSizeChanged"
+                        HorizontalAlignment="{DynamicResource LyricsHorizontalAlignment}"
+                        Text="{Binding Translation}"
+                        TextAlignment="Center"
+                        TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
               </ItemsControl>

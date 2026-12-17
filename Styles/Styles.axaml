@@ -447,6 +447,16 @@
     <Setter Property="Foreground" Value="#FFFFFFFF" />
   </Style>
 
+  <!--  译文行: 比原文小一号, 更淡; 当前句的译文稍微提亮, 但仍弱于原文.  -->
+  <Style Selector="TextBlock.lyricTranslation">
+    <Setter Property="FontSize" Value="{DynamicResource LyricsTranslationFontSize}" />
+    <Setter Property="Foreground" Value="#66FFFFFF" />
+    <Setter Property="TextWrapping" Value="NoWrap" />
+  </Style>
+  <Style Selector="TextBlock.lyricTranslation.current">
+    <Setter Property="Foreground" Value="#CCFFFFFF" />
+  </Style>
+
   <!--  设置页 / 页面里成块的分组标题。  -->
   <Style Selector="TextBlock.section">
     <Setter Property="FontSize" Value="15" />

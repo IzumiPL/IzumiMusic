@@ -37,12 +37,59 @@ public partial class MainViewModel
 
     public bool HasCurrentLyric => CurrentLyricIndex >= 0 && CurrentLyricIndex < Lyrics.Count;
 
-    /// <summary>桌面歌词的主行。没有歌词时退回歌名，窗口不至于空着。</summary>
+    /// <summary>桌面歌词的主行 (播放岛也读这一条). 只显示原文, 译文不上播放岛.</summary>
     public string CurrentLyricText => HasCurrentLyric ? Lyrics[CurrentLyricIndex].Text : NowPlayingTitle;
 
     public string NextLyricText => HasCurrentLyric && CurrentLyricIndex + 1 < Lyrics.Count
         ? Lyrics[CurrentLyricIndex + 1].Text
         : "";
+
+    /// <summary>
+    /// 桌面歌词第二行. 两行模式下: 开了译文且当前句有译文就显示译文;
+    /// 当前句没有译文 (前奏 / 占位行 / 中文歌) 则退回下一句原文.
+    /// 单行模式下窗口直接隐藏第二行, 这里不用另判.
+    /// </summary>
+    public string DesktopLyricsSecondText =>
+        ShowLyricTranslation && HasCurrentLyric && Lyrics[CurrentLyricIndex] is { HasTranslation: true } line
+            ? line.Translation
+            : NextLyricText;
+
+    // ---------------------------------------------------------------- 译文开关
+
+    /// <summary>
+    /// 是否显示译文 (播放条上的 '译'). 读写配置, 歌词页与桌面歌词共用这一份;
+    /// 切换后立刻重算每行的显示标记并通知歌词页重排 / 重新居中.
+    /// </summary>
+    public bool ShowLyricTranslation
+    {
+        get => AppSettings.Current.ShowLyricTranslation;
+        set
+        {
+            if (ShowLyricTranslation == value)
+                return;
+
+            AppSettings.Current.ShowLyricTranslation = value;
+            AppSettings.Current.Save();
+
+            OnPropertyChanged();
+            ApplyTranslationVisibility();
+            OnPropertyChanged(nameof(DesktopLyricsSecondText));
+
+            // 歌词行高度变了 (译文行出现 / 收起), 让歌词页按新布局重新滚到当前行.
+            AppMessage.Send(new LyricsLineChangedMessage(CurrentLyricIndex, Lyrics.Count));
+        }
+    }
+
+    [RelayCommand]
+    private void ToggleLyricTranslation() => ShowLyricTranslation = !ShowLyricTranslation;
+
+    /// <summary>按全局开关 + 每句有没有译文, 算好歌词页译文行是否可见.</summary>
+    private void ApplyTranslationVisibility()
+    {
+        var show = ShowLyricTranslation;
+        foreach (var line in Lyrics)
+            line.IsTranslationVisible = show && line.HasTranslation;
+    }
 
     // ---------------------------------------------------------------- 窗口开关
 
@@ -153,16 +200,20 @@ public partial class MainViewModel
 
         try
         {
-            var lrc = await QQMusicClient.GetLyricAsync(track);
+            var content = await QQMusicClient.GetLyricsAsync(track);
             if (generation != _playGeneration)
                 return;
 
-            var lines = LyricsParser.Parse(lrc);
+            var lines = LyricsParser.Parse(content?.Lyric, content?.Translation);
             foreach (var line in lines)
+            {
+                line.IsTranslationVisible = ShowLyricTranslation && line.HasTranslation;
                 Lyrics.Add(line);
+            }
 
             OnPropertyChanged(nameof(HasLyrics));
             OnPropertyChanged(nameof(ShowNoLyricsHint));
+            OnPropertyChanged(nameof(DesktopLyricsSecondText));
             AppMessage.Send(new LyricsLineChangedMessage(-1, Lyrics.Count));
             UpdateLyricIndex(_session?.PositionMs ?? 0);
         }
@@ -184,6 +235,7 @@ public partial class MainViewModel
         OnPropertyChanged(nameof(HasCurrentLyric));
         OnPropertyChanged(nameof(CurrentLyricText));
         OnPropertyChanged(nameof(NextLyricText));
+        OnPropertyChanged(nameof(DesktopLyricsSecondText));
         AppMessage.Send(new LyricsLineChangedMessage(-1, 0));
     }
 
@@ -217,6 +269,7 @@ public partial class MainViewModel
         OnPropertyChanged(nameof(HasCurrentLyric));
         OnPropertyChanged(nameof(CurrentLyricText));
         OnPropertyChanged(nameof(NextLyricText));
+        OnPropertyChanged(nameof(DesktopLyricsSecondText));
 
         // 视图不再绑 CurrentLyricIndex（它拿不到外壳），当前行只能靠这条消息推过去。
         AppMessage.Send(new LyricsLineChangedMessage(index, Lyrics.Count));

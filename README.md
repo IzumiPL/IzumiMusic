@@ -57,8 +57,10 @@
 ### 歌词与桌面歌词
 
 - 歌词页面显示专辑封面和逐行歌词
+- 非中文歌曲自动获取中文翻译歌词,播放条上的「译」按钮统一控制是否显示译文
+- 歌词页开启译文时,每句原文下方显示对应译文
 - 歌词根据播放进度自动滚动；手动滚动后暂时停止自动跟随
-- 提供独立桌面歌词窗口
+- 提供独立桌面歌词窗口；双行模式下第二行显示当前句译文（当前句没有译文时退回下一句原文）,单行模式与播放岛不显示译文
 - 可设置桌面歌词字体、字号、行数、对齐方式和播放状态颜色
 - 保存桌面歌词窗口位置,并在原位置不可用时回退到可见屏幕区域
 - Windows 支持桌面歌词窗口鼠标穿透 / 锁定相关操作
@@ -119,6 +121,8 @@
 
 在播放歌曲并获取到歌词后,可以通过播放界面或全局快捷键显示 / 隐藏桌面歌词桌面歌词的字体、字号、颜色、行数和对齐方式可在设置中调整
 
+播放条右侧的「译」按钮控制是否显示中文译文（开关状态保存在 `settings.json` 的 `ShowLyricTranslation`,默认开启）：开启后歌词页在每句原文下方显示译文；桌面歌词双行模式的第二行显示当前句译文（当前句没有译文时退回下一句原文）,单行模式不显示译文；播放岛始终只显示原文
+
 ### 6. 缓存设置
 
 磁盘缓存默认关闭启用后,应用可以缓存封面和完整音频资源,以减少重复请求
@@ -175,6 +179,7 @@ Linux 桌面环境需要可用的 D-Bus 会话总线启动应用后,兼容 MPRIS
 | 获取歌曲详情 | `SongDetailAsync()` | `Track` | `Task<Track?>` | `await QQMusicClient.SongDetailAsync(track);` |
 | 获取播放地址 | `GetStreamAsync()` | `Track`、`Quality` | `Task<StreamInfo?>` | `await QQMusicClient.GetStreamAsync(track);` |
 | 获取歌词 | `GetLyricAsync()` | `Track` | `Task<string?>` | `await QQMusicClient.GetLyricAsync(track);` |
+| 获取歌词与中文译文 | `GetLyricsAsync()` | `Track` | `Task<SongLyrics?>` | `await QQMusicClient.GetLyricsAsync(track);` |
 | 获取排行榜歌曲 | `GetToplistSongsAsync()` | `topid`、`limit`、`begin` | `Task<IReadOnlyList<Track>>` | `await QQMusicClient.GetToplistSongsAsync(26);` |
 | 获取个人歌单 | `GetMyPlaylistsAsync()` | `CancellationToken` | `Task<IReadOnlyList<PlaylistBrief>>` | `await QQMusicClient.GetMyPlaylistsAsync();` |
 | 获取歌单歌曲 | `GetPlaylistSongsAsync()` | `dissId`、`limit` | `Task<IReadOnlyList<Track>>` | `await QQMusicClient.GetPlaylistSongsAsync(dissId);` |
@@ -308,14 +313,43 @@ if (detail is not null)
 #### 1.5 获取歌词
 
 ```csharp
-// 获取 LRC 歌词文本
-string? lyric = await QQMusicClient.GetLyricAsync(track);
+using System.Collections.Generic;
+using Lunote.Models;
+using Lunote.Services;
+using Lunote.Services.QQMusic;
 
-if (!string.IsNullOrWhiteSpace(lyric))
+// 一次取回原文与中文译文（非中文歌曲才有译文）
+SongLyrics? lyrics = await QQMusicClient.GetLyricsAsync(track);
+
+if (lyrics is not null)
 {
-    Console.WriteLine(lyric);
+    // 标准 LRC 原文
+    string lrc = lyrics.Lyric;
+    // 中文译文；中文歌曲 / 纯音乐 / 无译文时为 null
+    string? translation = lyrics.Translation;
+}
+
+// 只需要原文时也可以单取
+string? lyric = await QQMusicClient.GetLyricAsync(track);
+```
+
+解析时传入译文，会按时间戳把译文挂到对应的 `LyricLine.Translation` 上；中文歌词即使带了译文也会被忽略：
+
+```csharp
+IReadOnlyList<LyricLine> lines = LyricsParser.Parse(lyrics?.Lyric, lyrics?.Translation);
+
+foreach (LyricLine line in lines)
+{
+    // line.Translation 为空串表示这句没有译文
+    Console.WriteLine($"{line.Text} -> {line.Translation}");
 }
 ```
+
+接口说明：
+
+- `GetLyricsAsync()` 优先调用 `music.musichallSong.PlayLyricInfo` 的 `GetPlayLyricInfo`，参数带 `format=1`、`trans=1`；此时 `songID` 必须是 JSON 数字，回包里的 `lyric` 与 `trans` 都是 Base64，解码后是两份时间戳一致的 LRC
+- RPC 失败时退回 `fcg_query_lyric_new.fcg`，但该入口目前只返回原文（`trans` 恒为空），此时 `Translation` 为 `null`
+- 译文中的 `//` 占位行和版权说明行会被丢弃；`SongLyrics` 定义在 `Services/QQMusic/QQMusicClient.Lyrics.cs`
 
 #### 1.6 获取推荐与排行榜
 
@@ -597,6 +631,7 @@ dotnet run -c Debug -- --playbackcheck
 | `--rowmenu` | 检查曲目右键菜单（含播放岛队列行的三项：添加到我喜欢 / 添加到 / 从播放列表移除） |
 | `--queuecheck` | 检查播放队列行为 |
 | `--settingscheck` | 检查设置保存与恢复 |
+| `--lyriccheck` | 离线检查译文歌词解析、译文开关落盘与桌面歌词第二行规则 |
 | `--playbackcheck` | 检查播放现场持久化 |
 | `--cachecheck` | 检查磁盘缓存读写、淘汰和迁移 |
 | `--localcheck` | 检查多目录本地音乐 |

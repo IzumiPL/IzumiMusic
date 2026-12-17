@@ -366,7 +366,7 @@ public sealed partial class SettingsPageViewModel : PageViewModel
         AppSettings.Current.Save();
     }
 
-    public double[] LyricsFontSizes => [8, 9, 10, 11, 12, 13, 14, 15, 16, 18, 20, 22, 24, 32, 48, 64];
+    public double[] LyricsFontSizes => [10, 11, 12, 13, 14, 15, 16, 18, 20, 22, 24, 32];
 
     [ObservableProperty]
     public partial double CurrentLyricsFontSize { get; set; }
@@ -375,6 +375,7 @@ public sealed partial class SettingsPageViewModel : PageViewModel
     {
         Application.Current?.Resources["LyricsFontSize"] = value;
         Application.Current?.Resources["CurrentLyricsFontSize"] = value + 4.5;
+        Application.Current?.Resources["LyricsTranslationFontSize"] = value;
 
         AppSettings.Current.LyricsFontSize = value;
         AppSettings.Current.Save();

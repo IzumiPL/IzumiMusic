@@ -17,7 +17,9 @@
     - 候选很多（音质、系统字体）用 ComboBox，候选再多也不会撑破卡片。
   -->
   <UserControl.Styles>
-    <Style Selector="ui|SmoothScrollSnapViewer,        ScrollViewer">
+    <Style Selector="ui|SmoothScrollSnapViewer,
+    ScrollViewer,
+    ui|SingleDirectionScrollViewer">
       <Setter Property="BringIntoViewOnFocusChange" Value="False" />
     </Style>
   </UserControl.Styles>
@@ -29,6 +31,7 @@
     <ui:SmoothScrollViewer
       BringIntoViewOnFocusChange="False"
       Grid.Row="1"
+      Name="SmoothScrollViewer"
       HorizontalScrollBarVisibility="Disabled"
       Margin="0,0,0,10"
       Offset="{Binding OffSet, Mode=TwoWay}"

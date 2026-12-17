@@ -64,6 +64,13 @@ public sealed class AppSettings
     public double LyricsFontSize { get; set; } = 16;
 
     /// <summary>
+    /// 歌词译文开关 (播放条上的 '译'). 开着时: 歌词页在原文行下方显示译文,
+    /// 桌面歌词双行模式的第二行显示当前句译文; 单行桌面歌词与播放岛不显示译文.
+    /// 默认开着, 有译文的歌不用先手动打开开关.
+    /// </summary>
+    public bool ShowLyricTranslation { get; set; } = true;
+
+    /// <summary>
     /// 桌面歌词显示几行：1 只显示当前句，2 再带一句下一句。
     /// 用整数而不是 bool，以后想加「三行」不用再迁配置。
     /// </summary>

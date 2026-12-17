@@ -135,6 +135,9 @@ sealed class Program
     /// <summary>--lyricsposcheck 时验证桌面歌词关窗后记住最后显示位置。</summary>
     public static bool LyricsPositionCheckMode { get; private set; }
 
+    /// <summary>--lyriccheck 时离线验证译文歌词解析, 开关联动与桌面第二行规则.</summary>
+    public static bool LyricTranslationCheckMode { get; private set; }
+
     /// <summary>--queuecheck 时验证播放列表的增删与抽屉打开定位。</summary>
     public static bool QueueCheckMode { get; private set; }
 
@@ -192,7 +195,7 @@ sealed class Program
         ScrollCheckMode || RowMenuMode || StepCheckMode || StressMode || AutoNextMode ||
         SeekCheckMode || TrayCheckMode || LocalCheckMode || MoreCheckMode || InfoBarCheckMode ||
         VolumeCheckMode || GradientCheckMode || CloseCheckMode || ExitCheckMode || HomeCheckMode ||
-        LyricsPositionCheckMode || QueueCheckMode || SkipCheckMode || MemoryCheckMode ||
+        LyricsPositionCheckMode || LyricTranslationCheckMode || QueueCheckMode || SkipCheckMode || MemoryCheckMode ||
         EditCheckMode || CoverCheckMode || DeleteCheckMode || RadioCheckMode || CacheCheckMode ||
         NotifyCheckMode || SingleCheckMode || SettingsCheckMode || PlaybackCheckMode || LikeCheckMode ||
         AudioCheckMode;
@@ -523,6 +526,12 @@ sealed class Program
             if (args[i] == "--settingscheck")
             {
                 SettingsCheckMode = true;
+                continue;
+            }
+
+            if (args[i] == "--lyriccheck")
+            {
+                LyricTranslationCheckMode = true;
                 continue;
             }
 

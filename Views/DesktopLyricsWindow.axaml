@@ -63,7 +63,7 @@ WindowStartupLocation="Manual">
       HorizontalAlignment="Center"
       PropertyChanged="OnLyricChanged"
       IsVisible="{Binding IsDesktopLyricsTwoLine}"
-      Text="{Binding NextLyricText}"
+      Text="{Binding DesktopLyricsSecondText}"
       TextAlignment="Center"
       TextTrimming="CharacterEllipsis">
       </TextBlock>

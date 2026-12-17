@@ -88,6 +88,7 @@ public partial class MainViewModel
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CurrentLyricText))]
     [NotifyPropertyChangedFor(nameof(NextLyricText))]
+    [NotifyPropertyChangedFor(nameof(DesktopLyricsSecondText))]
     public partial string NowPlayingTitle { get; set; } = "未在播放";
 
     [ObservableProperty]

@@ -201,11 +201,22 @@ public partial class LyricsView : UserControl
 
         var index = Math.Clamp(_currentIndex, 0, _lyricCount - 1);
 
-        // 内容坐标里，第 i 行的中心在「顶部垫高 + i*行高 + 半行高」处；
-        // 减去半个视口就是要滚到的偏移（顶部垫高恰好是 视口/2 - 半行高，
-        // 所以最终等于 i*行高，首行居中时偏移正好是 0）。
+        // 显示译文时每个歌词项多出一行译文, 行高不再一致;
+        // 直接从容器量当前项的位置与高度, 居中才对得上.
+        // 容器还没量出来 (刚填数据 / 隐藏状态) 时退回按固定行高估算.
+        var top = index * LineHeight;
+        var height = LineHeight;
+        if (LyricTrack.ContainerFromIndex(index) is { } container && container.Bounds.Height > 0)
+        {
+            top = container.TranslatePoint(new Point(0, 0), LyricTrack)?.Y ?? container.Bounds.Top;
+            height = container.Bounds.Height;
+        }
+
+        // 内容坐标里, 第 i 项的顶部在 '顶部垫高 + top' 处;
+        // 减去半个视口就是要滚到的偏移 (顶部垫高恰好是 视口/2 - 半行高,
+        // 没有译文时最终等于 i*行高, 首行居中时偏移正好是 0).
         var topPad = LyricTopPad.Height;
-        var target = Math.Max(0, topPad + index * LineHeight + LineHeight / 2 - viewport / 2);
+        var target = Math.Max(0, topPad + top + height / 2 - viewport / 2);
 
         SetOffset(target, animate);
     }
@@ -259,9 +270,16 @@ public partial class LyricsView : UserControl
             if (sender is TextBlock tb)
             {
                 Console.WriteLine($"fs: {tb.FontSize}, height: {tb.Height}");
-                tb.Height = tb.FontSize + (tb.FontSize >= 16 ? 36 : 18);
+                // tb.Height = tb.FontSize + (tb.FontSize >= 16 ? 36 : 18);
                 Console.WriteLine($"new-height: {tb.Height}");
             }
         }
+    }
+
+    /// <summary>译文行跟着译文资源字号走: 字号变了行高也得跟着改, 不然大字号会被裁掉.</summary>
+    private void OnLyricTranslationFontSizeChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+    {
+        if (e.Property == TextBlock.FontSizeProperty && sender is TextBlock tb)
+            tb.Height = Math.Max(20, tb.FontSize + 12);
     }
 }

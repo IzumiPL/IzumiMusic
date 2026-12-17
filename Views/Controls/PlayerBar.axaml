@@ -399,6 +399,29 @@ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
       Width="26" />
 
       <!--
+      译文开关: 非中文歌曲是否显示中文译文. 和桌面歌词开关并排, 开着时保留强调色.
+      -->
+      <Button
+      Background="{DynamicResource TransparentBackgroundBrush}"
+      BorderBrush="Transparent"
+      Classes="mini"
+      Classes.toggle-active="{Binding ShowLyricTranslation}"
+      Command="{Binding ToggleLyricTranslationCommand}"
+      Content="译"
+      FontWeight="Bold"
+      Name="TransparentButton"
+      IsVisible="False"
+      Foreground="{DynamicResource ForegroundSecondaryBrush}"
+      Margin="6,0,0,0"
+      ToolTip.Tip="显示 / 隐藏歌词译文">
+        <Button.Styles>
+          <Style Selector="ToolTip">
+            <Setter Property="FontWeight" Value="Normal"></Setter>
+          </Style>
+        </Button.Styles>
+      </Button>
+
+      <!--
       桌面歌词开关。位置照 QQ 音乐：在播放列表按钮左边。
       开着的时候图标保留强调色，一眼能看出它现在是开着的。
       -->
@@ -412,7 +435,7 @@ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
       FontWeight="Bold"
       PointerPressed="OnUnlockDesktopLyrics"
       Foreground="{DynamicResource ForegroundSecondaryBrush}"
-      Margin="6,0,0,0"
+      Margin="0"
       ToolTip.Tip="桌面歌词(Ctrl+Shift+Alt+L) [右键解锁桌面歌词]">
         <Button.Styles>
           <Style Selector="ToolTip">

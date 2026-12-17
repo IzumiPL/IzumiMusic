@@ -130,6 +130,7 @@ public partial class PlayerBar : UserControl
             {
                 _maskIcon?.RenderTransform = new RotateTransform(180);
                 UpdateMoreButtonResources(null, ThemeVariant.Default);
+                this.FindControl<Button>("TransparentButton")?.IsVisible = true;
             }
         }
     }
