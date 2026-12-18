@@ -159,23 +159,16 @@
               Foreground="{DynamicResource ForegroundTertiaryBrush}"
               Text="{Binding DateText}" />
           </StackPanel>
-          <Button
-            Classes="pill"
+          <ui:PushButton
+            Classes="transparent"
             Command="{Binding ShuffleCommand}"
             Grid.Column="1"
+            IconWidth="13"
+            IconHeight="13"
+            Content="换一批"
+            IconSource="{x:Static ui:IzumiIcon.ArrowClockwise}"
             ToolTip.Tip="换一批推荐">
-            <StackPanel Orientation="Horizontal" Spacing="6">
-              <ui:Icon
-                Height="13"
-                Source="{x:Static ui:IzumiIcon.ArrowClockwise}"
-                VerticalAlignment="Center"
-                Width="13" />
-              <TextBlock
-                FontSize="12"
-                Text="换一批"
-                VerticalAlignment="Center" />
-            </StackPanel>
-          </Button>
+          </ui:PushButton>
         </Grid>
 
         <!--  ============ 每日推荐 ============  -->
