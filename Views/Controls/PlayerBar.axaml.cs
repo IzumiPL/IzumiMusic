@@ -93,6 +93,30 @@ public partial class PlayerBar : UserControl
         AppMessage.Send(new TrackMenuInvokedMessage(TrackMenuAction.AddToPlaylist, row, playlist));
     }
 
+    /// <summary>「复制歌手」：当前曲目为空时菜单项已置灰，这里只做写剪贴板。</summary>
+    private void OnCopyArtistClicked(object? sender, RoutedEventArgs e)
+    {
+        if (PlaybackSnapshot.Current.Track is not { } row)
+            return;
+
+        if (string.IsNullOrWhiteSpace(row.Artist))
+        {
+            InfoBarService.Warn("这一首没有歌手信息可复制");
+            return;
+        }
+
+        _ = RowMenu.CopyTextAsync(this, row.Artist, "歌手");
+    }
+
+    /// <summary>「复制歌名和歌手」：和曲目表右键的「复制歌名和歌手」保持同一格式。</summary>
+    private void OnCopyTitleAndArtistClicked(object? sender, RoutedEventArgs e)
+    {
+        if (PlaybackSnapshot.Current.Track is not { } row)
+            return;
+
+        _ = RowMenu.CopyTextAsync(this, $"{row.Title} - {row.Artist}", "歌名和歌手");
+    }
+
     /// <summary>
     /// 自检用：把「更多」菜单真的打开一次，把里面已经建出来的条目交出来。
     ///
