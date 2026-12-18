@@ -142,6 +142,7 @@
               <StackPanel Margin="12" Spacing="12" Orientation="Horizontal">
                 <Slider Minimum="0" Maximum="100"
                         Width="144"
+                        PointerWheelChanged="OnVolumeSliderPointerWheelChanged"
                         Orientation="Horizontal"
                         Value="{Binding Volume}">
                 </Slider>

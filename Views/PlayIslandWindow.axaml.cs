@@ -164,6 +164,7 @@ public partial class PlayIslandWindow : Window
         Topmost = false;
         Topmost = true;
         UpdatePosition();
+        WindowExtensions.SetSkipTaskbar(this, true);
     }
 
     protected override void OnOpened(EventArgs e)
@@ -179,12 +180,6 @@ public partial class PlayIslandWindow : Window
             _vm.QueueItems.CollectionChanged -= OnQueueChanged;
             _vm.QueueItems.CollectionChanged += OnQueueChanged;
         }
-    }
-
-    protected override void OnLoaded(RoutedEventArgs e)
-    {
-        base.OnLoaded(e);
-        WindowExtensions.SetSkipTaskbar(this, true);
     }
 
     protected override void OnClosed(EventArgs e)
@@ -553,5 +548,13 @@ public partial class PlayIslandWindow : Window
             Resources["DangerBrush"] = new SolidColorBrush(Color.Parse("#CD1526"));
             Resources["ForegroundDisableBrush"] = new SolidColorBrush(Color.Parse("#4D000000"));
         }
+    }
+
+    private void OnVolumeSliderPointerWheelChanged(object? sender, PointerWheelEventArgs e)
+    {
+        if (sender is not Slider s)
+            return;
+
+        s.Value += e.Delta.Y > 0 ? 5 : -5;
     }
 }
