@@ -18,6 +18,7 @@ using IzumiUI.Controls;
 using IzumiUI.Styling;
 using Lunote.Messaging;
 using Lunote.Models;
+using Lunote.Platform.Windows;
 using Lunote.Services;
 using Lunote.ViewModels;
 using Lunote.Views.Controls;
@@ -178,6 +179,12 @@ public partial class PlayIslandWindow : Window
             _vm.QueueItems.CollectionChanged -= OnQueueChanged;
             _vm.QueueItems.CollectionChanged += OnQueueChanged;
         }
+    }
+
+    protected override void OnLoaded(RoutedEventArgs e)
+    {
+        base.OnLoaded(e);
+        WindowExtensions.SetSkipTaskbar(this, true);
     }
 
     protected override void OnClosed(EventArgs e)
