@@ -49,6 +49,13 @@ public partial class MainViewModel
 
     private int _queueIndex = -1;
 
+    /// <summary>
+    /// 右键「下一首播放」点名的那一首。顺序播放时它本来就在当前曲目后面，
+    /// 只有随机播放会无视位置乱挑，所以单独记一份让 PickIndex 优先交出来；
+    /// 真正切歌或用户自己点了别的歌就作废。
+    /// </summary>
+    private TrackRow? _playNextRow;
+
     private double _durationMs;
 
     /// <summary>
@@ -444,6 +451,48 @@ public partial class MainViewModel
     }
 
     /// <summary>
+    /// 右键「下一首播放」: 把这一行插到当前曲目后面。
+    ///
+    /// 同一实例已经在队列里就挪过来, 不再添一份重复的;
+    /// 队列是空的(还没播过任何歌)时把它摆成第一首, 和「添加到播放列表」一致。
+    /// </summary>
+    public Task PlayNextAsync(TrackRow? row)
+    {
+        if (row is null)
+            return Task.CompletedTask;
+
+        var existing = _queue.IndexOf(row);
+        if (_queueIndex >= 0 && existing == _queueIndex)
+        {
+            InfoBarService.Info($"「{row.Title}」正在播放");
+            return Task.CompletedTask;
+        }
+
+        if (_queueIndex >= 0 && existing == _queueIndex + 1)
+        {
+            InfoBarService.Info($"「{row.Title}」已经是下一首了");
+            return Task.CompletedTask;
+        }
+
+        if (existing >= 0)
+        {
+            _queue.RemoveAt(existing);
+            if (existing < _queueIndex)
+                _queueIndex--;
+        }
+
+        var insertAt = _queueIndex < 0 ? 0 : Math.Min(_queueIndex + 1, _queue.Count);
+        _queue.Insert(insertAt, row);
+        if (_queueIndex < 0)
+            _queueIndex = 0;
+
+        _playNextRow = row;
+        SyncQueueView();
+        InfoBarService.Success($"「{row.Title}」将在下一首播放");
+        return Task.CompletedTask;
+    }
+
+    /// <summary>
     /// 抽屉里右键「从播放列表移除」。
     ///
     /// 正在播的那首也能移: 音频会话握着它自己那一份, 移掉之后歌照放,
@@ -565,6 +614,10 @@ public partial class MainViewModel
             await SkipAfterFailureAsync(row);
             return;
         }
+
+        // 无论下一首是排队来的还是点选来的, 一开播就把「点名下一首」的记号清掉,
+        // 免得上一次点过的歌在之后某次切歌时又被翻出来。
+        _playNextRow = null;
 
         // 先停掉正在播的，再领一个代号。快速连点时会话不能共存——
         // 旧会话必须等设备、解码线程和下载线程全部退出并释放后，才能初始化新会话。
@@ -995,6 +1048,15 @@ public partial class MainViewModel
 
         if (auto && Repeat == RepeatMode.One)
             return _queueIndex;
+
+        // 右键点名的「下一首播放」优先于随机：否则开了随机之后它永远不会是下一首。
+        if (delta > 0 && _playNextRow is { } pinned)
+        {
+            _playNextRow = null;
+            var pinnedIndex = _queue.IndexOf(pinned);
+            if (pinnedIndex >= 0 && pinnedIndex != _queueIndex)
+                return pinnedIndex;
+        }
 
         if (IsShuffleOn)
         {

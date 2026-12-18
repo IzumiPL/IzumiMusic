@@ -261,7 +261,7 @@ public partial class TrackList : UserControl
         // 账号里有几十张歌单时，平铺会把菜单顶到屏幕外面，一级看上去也全是「歌单名」。
         // 位置固定跟在「添加到播放列表」后面（两项都是「这首 -> 加到哪儿」），
         // 那样即使哪天页面没给这一项，也不至于把子菜单漏掉。
-        var addTo = BuildAddToMenu(request.PlaylistTargets, row);
+        var addTo = RowMenu.BuildAddToSubmenu(request.PlaylistTargets, row);
         var addToPlaced = false;
 
         var group = 0;
@@ -271,7 +271,7 @@ public partial class TrackList : UserControl
             {
                 TrackMenuAction.CopyTitle or TrackMenuAction.CopyTitleAndArtist => 1,
                 TrackMenuAction.ViewArtist or TrackMenuAction.ViewAlbum => 2,
-                TrackMenuAction.AddToQueue or TrackMenuAction.AddToPlaylist => 3,
+                TrackMenuAction.PlayNext or TrackMenuAction.AddToQueue or TrackMenuAction.AddToPlaylist => 3,
                 _ => 4,
             };
 
@@ -298,29 +298,19 @@ public partial class TrackList : UserControl
     }
 
     /// <summary>
-    /// 「添加到」子菜单：一级只露一行，歌单全在二级。
+    /// 点中菜单里的一项。
     ///
-    /// 没登录 / 一张歌单都没有时也留着这个入口，里面放一条灰的说明——
-    /// 直接不出现的话，看起来就像这个软件没有「加进歌单」这个功能。
+    /// 「复制歌名」直接用这一页所在的窗口写剪贴板；其余动作仍回发给外壳执行。
     /// </summary>
-    private static MenuItem BuildAddToMenu(IReadOnlyList<TrackMenuCommand> targets, TrackRow row)
+    private Task InvokeAsync(TrackMenuCommand command, TrackRow row)
     {
-        var parent = new MenuItem { Header = RowMenu.Header("添加到") };
-
-        foreach (var target in targets)
+        if (command.Action is TrackMenuAction.CopyTitle or TrackMenuAction.CopyTitleAndArtist)
         {
-            var captured = target;
-            parent.Items.Add(RowMenu.Item(captured.Header, () => InvokeAsync(captured, row)));
+            var titleOnly = command.Action == TrackMenuAction.CopyTitle;
+            var text = titleOnly ? row.Title : $"{row.Title} - {row.Artist}";
+            return RowMenu.CopyTextAsync(this, text, titleOnly ? "歌名" : "歌名和歌手");
         }
 
-        if (parent.Items.Count == 0)
-            parent.Items.Add(RowMenu.Disabled("登录后可加到歌单"));
-
-        return parent;
-    }
-
-    private static Task InvokeAsync(TrackMenuCommand command, TrackRow row)
-    {
         AppMessage.Send(new TrackMenuInvokedMessage(command.Action, row, command.Playlist));
         return Task.CompletedTask;
     }

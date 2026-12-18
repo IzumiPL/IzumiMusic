@@ -143,6 +143,7 @@ public partial class MainViewModel
         message.Commands.Add(new TrackMenuCommand("复制歌名和歌手", TrackMenuAction.CopyTitleAndArtist));
         message.Commands.Add(new TrackMenuCommand($"查看歌手 {message.Row.Artist}", TrackMenuAction.ViewArtist));
         message.Commands.Add(new TrackMenuCommand($"查看专辑 {message.Row.Album}", TrackMenuAction.ViewAlbum));
+        message.Commands.Add(new TrackMenuCommand("下一首播放", TrackMenuAction.PlayNext));
         message.Commands.Add(new TrackMenuCommand("添加到播放列表", TrackMenuAction.AddToQueue));
 
         // 歌单不进一级菜单：换成二级「添加到」的子项（View 那边建菜单）。
@@ -172,6 +173,9 @@ public partial class MainViewModel
                 break;
             case TrackMenuAction.ViewAlbum:
                 await ViewAlbumAsync(message.Row);
+                break;
+            case TrackMenuAction.PlayNext:
+                await PlayNextAsync(message.Row);
                 break;
             case TrackMenuAction.AddToQueue:
                 await AddToQueueAsync(message.Row);

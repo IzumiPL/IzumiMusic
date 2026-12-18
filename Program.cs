@@ -689,7 +689,8 @@ sealed class Program
             {
                 CompositionMode =
                 [
-                    Win32CompositionMode.WinUIComposition
+                    Win32CompositionMode.WinUIComposition,
+                    Win32CompositionMode.RedirectionSurface
                 ],
 
                 WinUICompositionBackdropCornerRadius = 42f
