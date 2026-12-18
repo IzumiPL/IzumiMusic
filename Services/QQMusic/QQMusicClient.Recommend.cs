@@ -16,6 +16,15 @@ public sealed record RecommendSection(string Title, IReadOnlyList<Track> Tracks)
     public bool HasTracks => Tracks.Count > 0;
 }
 
+/// <summary>
+/// 首页 '听xxx的也在听' 模块: 账号最近常听的那首 / 那位 (Seed) + 按账号画像推的一批单曲.
+/// Seed 为空表示没抽中带种子名字的模块, 由界面自己决定退回哪个标题.
+/// </summary>
+public sealed record AlsoListeningResult(string Seed, IReadOnlyList<Track> Tracks)
+{
+    public bool HasTracks => Tracks.Count > 0;
+}
+
 /// <summary>发现页的一张歌单卡片。</summary>
 public sealed record DiscoverPlaylist(long DissId, string Name, string CoverUrl, long PlayCount, string Creator)
 {
@@ -95,29 +104,7 @@ public sealed partial class QQMusicClient
                 continue;
 
             var title = SectionTitle(module, nick);
-            var ids = new List<long>();
-
-            if (module.TryGetProperty("v_niche", out var niches) && niches.ValueKind == JsonValueKind.Array)
-            {
-                foreach (var niche in niches.EnumerateArray())
-                {
-                    if (!niche.TryGetProperty("v_card", out var cards) || cards.ValueKind != JsonValueKind.Array)
-                        continue;
-
-                    foreach (var card in cards.EnumerateArray())
-                    {
-                        // type=200 才是单曲，其余是歌单 / 专辑 / 播客。
-                        if (!card.TryGetProperty("type", out var typeEl) || typeEl.ValueKind != JsonValueKind.Number
-                            || typeEl.GetInt32() != 200)
-                            continue;
-
-                        var id = Number(card, "id");
-                        if (id > 0)
-                            ids.Add(id);
-                    }
-                }
-            }
-
+            var ids = SongIdsFromModule(module);
             if (ids.Count == 0)
                 continue;
 
@@ -218,6 +205,129 @@ public sealed partial class QQMusicClient
         }
 
         return result;
+    }
+
+    /// <summary>
+    /// '听xxx的也在听': 走推荐流 (<c>get_recommend_feed</c>, 带账号身份).
+    ///
+    /// 推荐流每次从若干单曲模块里随机返一款: 标题模板可能是 '听{String}的也在听',
+    /// '听{String}也会喜欢', 也可能是 '从你的红心歌曲开始探索' 这类不带种子名字的款.
+    /// 这里两路并发重试几轮, 抽中带 '听' 前缀模板的款就返回它的 title_content 作种子;
+    /// 都没抽中时退回任意一个单曲模块 (Seed 留空), 保证 '按账号推荐' 这块不至于空着.
+    /// 未登录时不发请求: 匿名推荐流只有引导登录的 style=0 模块, 没有单曲可推.
+    /// </summary>
+    public static async Task<AlsoListeningResult?> GetAlsoListeningAsync(CancellationToken ct = default)
+    {
+        if (Account is not { } session)
+            return null;
+
+        var cookie = session.Cookie;
+        List<long>? fallbackIds = null;
+
+        for (var round = 0; round < 4; round++)
+        {
+            ct.ThrowIfCancellationRequested();
+
+            var shelves = await Task.WhenAll(
+                TryFetchRecommendShelfAsync(cookie, ct),
+                TryFetchRecommendShelfAsync(cookie, ct));
+
+            foreach (var shelf in shelves)
+            {
+                if (shelf is not { } modules)
+                    continue;
+
+                foreach (var module in modules.EnumerateArray())
+                {
+                    if (Number(module, "style") != 1)
+                        continue;
+
+                    var ids = SongIdsFromModule(module);
+                    if (ids.Count == 0)
+                        continue;
+
+                    fallbackIds ??= ids;
+
+                    var seed = (Text(module, "title_content") ?? "").Trim();
+                    var template = Text(module, "title_template") ?? "";
+                    if (seed.Length == 0 || !template.Contains("听「", StringComparison.Ordinal))
+                        continue;
+
+                    var tracks = await ResolveTracksAsync(ids, ct);
+                    if (tracks.Count > 0)
+                        return new AlsoListeningResult(seed, tracks);
+                }
+            }
+        }
+
+        if (fallbackIds is null)
+            return null;
+
+        var fallback = await ResolveTracksAsync(fallbackIds, ct);
+        return fallback.Count > 0 ? new AlsoListeningResult("", fallback) : null;
+    }
+
+    private static async Task<JsonElement?> TryFetchRecommendShelfAsync(string cookie, CancellationToken ct)
+    {
+        try
+        {
+            // comm 每次新建: JsonNode 不能同时挂到多个请求体上, 并发两路时共用会抛节点已有父级.
+            var data = await RpcAsync(
+                "music.recommend.RecommendFeed",
+                "get_recommend_feed",
+                new JsonObject { ["page"] = 0, ["size"] = 20 },
+                AuthComm(),
+                cookie: cookie,
+                ct: ct);
+
+            if (data.TryGetProperty("v_shelf", out var shelf) && shelf.ValueKind == JsonValueKind.Array)
+                return shelf.Clone();
+        }
+        catch (Exception ex) when (ex is QQMusicException or HttpRequestException or JsonException)
+        {
+            // 单路失败不打断另一路和下一轮重试.
+        }
+
+        return null;
+    }
+
+    private static async Task<IReadOnlyList<Track>> ResolveTracksAsync(List<long> ids, CancellationToken ct)
+    {
+        var tracks = await GetTracksByIdsAsync(ids, ct);
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var result = new List<Track>(tracks.Count);
+        foreach (var track in tracks)
+        {
+            if (track.Mid.Length > 0 && seen.Add(track.Mid))
+                result.Add(track);
+        }
+        return result;
+    }
+
+    /// <summary>取一个模块卡片里的 type=200 单曲 id 列表.</summary>
+    private static List<long> SongIdsFromModule(JsonElement module)
+    {
+        var ids = new List<long>();
+        if (!module.TryGetProperty("v_niche", out var niches) || niches.ValueKind != JsonValueKind.Array)
+            return ids;
+
+        foreach (var niche in niches.EnumerateArray())
+        {
+            if (!niche.TryGetProperty("v_card", out var cards) || cards.ValueKind != JsonValueKind.Array)
+                continue;
+
+            foreach (var card in cards.EnumerateArray())
+            {
+                // type=200 才是单曲, 其余是歌单 / 专辑 / 播客.
+                if (Number(card, "type") != 200)
+                    continue;
+
+                var id = Number(card, "id");
+                if (id > 0 && !ids.Contains(id))
+                    ids.Add(id);
+            }
+        }
+        return ids;
     }
 
     /// <summary>
