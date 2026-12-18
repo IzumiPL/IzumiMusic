@@ -1,3 +1,7 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
   <HorizontalAlignment x:Key="LyricsHorizontalAlignment">Stretch</HorizontalAlignment>
+  <ScrollBarVisibility x:Key="SideBarVerticalBarVisibility">Hidden</ScrollBarVisibility>
+  <Thickness x:Key="TabStripItemPipeMargin">15,0</Thickness>  
+  <Thickness x:Key="TabItemPadding">10,6,10,0</Thickness>
 </ResourceDictionary>
+

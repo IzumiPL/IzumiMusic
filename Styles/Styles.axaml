@@ -84,7 +84,8 @@
     <Setter Property="Background" Value="{DynamicResource PrimaryPressedBrush}" />
   </Style>
 
-  <Style Selector="Button.no-hp:pointerover /template/ ContentPresenter#PART_ContentPresenter,      Button.no-hp:pressed /template/ ContentPresenter#PART_ContentPresenter">
+  <Style
+    Selector="Button.no-hp:pointerover /template/ ContentPresenter#PART_ContentPresenter,      Button.no-hp:pressed /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="#FFFFFF" />
   </Style>
 
