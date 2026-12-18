@@ -110,13 +110,6 @@
       <Setter Property="Transitions">
         <Transitions>
           <DoubleTransition Duration="0:0:0.12" Property="Opacity" />
-        </Transitions>
-      </Setter>
-    </Style>
-
-    <Style Selector="Button.page-arrow">
-      <Setter Property="Transitions">
-        <Transitions>
           <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.114" />
         </Transitions>
       </Setter>
