@@ -61,7 +61,7 @@
         Height="46">
 
         <ui:ToolButton
-          Classes="transparent icon"
+          Classes="put-away"
           Command="{Binding CloseLyricsCommand}"
           Content="{x:Static ui:IzumiIcon.ChevronDown}"
           Foreground="#CCFFFFFF"

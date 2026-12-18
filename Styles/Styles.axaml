@@ -46,6 +46,36 @@
     <Setter Property="Cursor" Value="Hand" />
   </Style>
 
+  <Style Selector="ui|ToolButton.put-away">
+    <Setter Property="Background" Value="Transparent"></Setter>
+    <Setter Property="Cursor" Value="Hand"></Setter>
+    <Setter Property="MinHeight" Value="36"></Setter>
+    <Setter Property="Height" Value="36"></Setter>
+    <Setter Property="BorderBrush" Value="Transparent"></Setter>
+    <Setter Property="Width" Value="36"></Setter>
+    <Setter Property="CornerRadius" Value="99"></Setter>
+
+    <Style Selector="^:pointerover">
+      <Style Selector="^ /template/ Border#PART_Border">
+        <Setter Property="Background" Value="{DynamicResource SubtleBackgroundBrush}"></Setter>
+      </Style>
+
+      <Style Selector="^ /template/ ui|Icon#PART_Icon">
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryBrush}"></Setter>
+      </Style>
+    </Style>
+
+    <Style Selector="^:pressed">
+      <Style Selector="^ /template/ Border#PART_Border">
+        <Setter Property="Background" Value="{DynamicResource SubtleBackgroundBrush}"></Setter>
+      </Style>
+
+      <Style Selector="^ /template/ ui|Icon#PART_Icon">
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryBrush}"></Setter>
+      </Style>
+    </Style>
+  </Style>
+
   <!--
     开着的时候图标换成强调色。改的是 ToolButton 自己的 Foreground，
     模板里的图标绑的就是它——直接给模板里的 Icon 写 Setter 会被 TemplateBinding 盖住。
