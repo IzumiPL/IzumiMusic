@@ -150,7 +150,7 @@ public sealed partial class SettingsPageViewModel : PageViewModel
 
         CurrentPlayIslandBackgroundStyle = AppSettings.Current.PlayIslandWindowBackgroundStyle switch
         {
-            "Acrylic" => "亚力克(Acrylic)",
+            "Acrylic" => "亚克力(Acrylic)",
             "Mica" => "云母(Mica)",
             "Opacity" => "半透明(Opacity)",
             _ => "无(None)"
@@ -922,15 +922,15 @@ public sealed partial class SettingsPageViewModel : PageViewModel
     public partial Vector OffSet { get; set; }
 
     [ObservableProperty]
-    public partial string CurrentPlayIslandBackgroundStyle { get; set; } = OperatingSystem.IsLinux() ? "无(None)" : "亚力克(Acrylic)";
+    public partial string CurrentPlayIslandBackgroundStyle { get; set; } = OperatingSystem.IsLinux() ? "无(None)" : "亚克力(Acrylic)";
 
-    public string[] PlayIslandBackgroundStyles => OperatingSystem.IsLinux() ? ["无(None)", "半透明(Opacity)"] : ["无(None)", "亚力克(Acrylic)", "云母(Mica)", "半透明(Opacity)"];
+    public string[] PlayIslandBackgroundStyles => OperatingSystem.IsLinux() ? ["无(None)", "半透明(Opacity)"] : ["无(None)", "亚克力(Acrylic)", "云母(Mica)", "半透明(Opacity)"];
 
     partial void OnCurrentPlayIslandBackgroundStyleChanged(string value)
     {
         var style = value switch
         {
-            "亚力克(Acrylic)" => WindowTransparencyLevel.AcrylicBlur,
+            "亚克力(Acrylic)" => WindowTransparencyLevel.AcrylicBlur,
             "云母(Mica)" => WindowTransparencyLevel.Mica,
             "半透明(Opacity)" => WindowTransparencyLevel.Blur,
             _ => WindowTransparencyLevel.None

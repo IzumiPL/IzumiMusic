@@ -1,0 +1,129 @@
+<UserControl
+  x:Class="Lunote.Views.Pages.DetailPage"
+  x:DataType="pvm:DetailPageViewModel"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:ctl="using:Lunote.Views.Controls"
+  xmlns:pvm="using:Lunote.ViewModels.Pages"
+  xmlns:ui="https://izumiui.dev"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+  <!--
+    专辑 / 歌手详情页: 抬头 (封面或头像 + 名字 + 元信息 + 播放全部 / 随机播放) + 曲目表.
+    从搜索页点专辑 / 歌手卡片切过来, 返回统一用标题栏左上角的返回箭头, 页面里不再放返回按钮.
+  -->
+  <Panel>
+    <Grid RowDefinitions="Auto,*">
+
+      <Grid
+        Grid.Row="0"
+        ColumnDefinitions="Auto,*"
+        Margin="0,0,0,24">
+
+        <!--  封面 / 头像. 没有图时露出占位图标, 不留一个空洞.  -->
+        <Border
+          Background="{DynamicResource SurfaceMutedBrush}"
+          ClipToBounds="True"
+          Grid.Column="0"
+          CornerRadius="12"
+          Height="168"
+          Width="168">
+          <Panel>
+            <ui:Icon
+              Foreground="{DynamicResource ForegroundTertiaryBrush}"
+              Height="44"
+              HorizontalAlignment="Center"
+              IsVisible="{Binding IsAlbum}"
+              Source="{x:Static ui:IzumiIcon.Album}"
+              VerticalAlignment="Center"
+              Width="44" />
+            <ui:Icon
+              Foreground="{DynamicResource ForegroundTertiaryBrush}"
+              Height="44"
+              HorizontalAlignment="Center"
+              IsVisible="{Binding IsSinger}"
+              Source="{x:Static ui:IzumiIcon.People}"
+              VerticalAlignment="Center"
+              Width="44" />
+            <Image
+              IsVisible="{Binding HasCover}"
+              Source="{Binding Cover}"
+              Stretch="UniformToFill" />
+          </Panel>
+        </Border>
+
+        <StackPanel
+          Grid.Column="1"
+          Margin="22,2,0,0"
+          Spacing="8"
+          VerticalAlignment="Center">
+
+          <Border
+            Background="{DynamicResource PrimarySubtleBrush}"
+            CornerRadius="9"
+            HorizontalAlignment="Left"
+            Padding="9,2">
+            <TextBlock
+              FontSize="9.5"
+              FontWeight="SemiBold"
+              Foreground="{DynamicResource PrimaryBrush}"
+              LetterSpacing="1.2"
+              Text="{Binding BadgeText}" />
+          </Border>
+
+          <TextBlock
+            FontSize="27"
+            FontWeight="Bold"
+            Foreground="{DynamicResource ForegroundBrush}"
+            Text="{Binding Title}"
+            TextTrimming="CharacterEllipsis" />
+
+          <TextBlock
+            FontSize="12"
+            Foreground="{DynamicResource ForegroundSecondaryBrush}"
+            Text="{Binding MetaText}"
+            TextTrimming="CharacterEllipsis" />
+
+          <StackPanel
+            Margin="0,4,0,0"
+            Orientation="Horizontal"
+            Spacing="10">
+
+            <ui:PushButton
+              Classes="primary round"
+              Command="{Binding PlayAllCommand}"
+              Content="播放全部"
+              Height="36"
+              IconHeight="12"
+              IconSource="{x:Static ui:IzumiIcon.Play}"
+              IconWidth="12"
+              Padding="18,8"
+              Width="120" />
+
+            <Button
+              Classes="pill"
+              Command="{Binding ShufflePlayCommand}"
+              CornerRadius="99"
+              Height="36"
+              Padding="18,8"
+              Width="120">
+              <StackPanel Orientation="Horizontal" Spacing="7">
+                <ui:Icon
+                  Foreground="{DynamicResource ForegroundBrush}"
+                  Height="13"
+                  Source="{x:Static ui:IzumiIcon.ArrowShuffle}"
+                  VerticalAlignment="Center"
+                  Width="13" />
+                <TextBlock
+                  FontSize="12"
+                  Text="随机播放"
+                  VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+          </StackPanel>
+        </StackPanel>
+      </Grid>
+
+      <ctl:TrackList Grid.Row="1" Margin="0,0,0,10" />
+    </Grid>
+  </Panel>
+</UserControl>

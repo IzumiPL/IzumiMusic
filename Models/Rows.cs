@@ -22,6 +22,7 @@ public enum MusicPage
     Local,
     Settings,
     Search,
+    Detail,
 }
 
 /// <summary>排行榜选择器里的一张榜。</summary>
@@ -357,6 +358,47 @@ public sealed partial class AlbumCard : ObservableObject
     private async Task LoadCoverAsync()
     {
         var bitmap = await RemoteImage.LoadAsync(Info.CoverUrlOf(500), 300);
+        if (bitmap is not null)
+            Cover = bitmap;
+    }
+}
+
+/// <summary>
+/// 歌手搜索结果卡片. 头像按 200 解码, 圆形裁剪在视图里做.
+/// </summary>
+public sealed partial class SingerCard : ObservableObject
+{
+    public SingerCard(SingerSearchResult info)
+    {
+        Info = info;
+        _ = LoadCoverAsync();
+    }
+
+    public SingerSearchResult Info { get; }
+
+    public string Name => Info.Name;
+
+    public string MetaText
+    {
+        get
+        {
+            var songs = Info.SongCount > 0 ? $"{Info.SongCount} 首单曲" : "";
+            var albums = Info.AlbumCount > 0 ? $"{Info.AlbumCount} 张专辑" : "";
+            if (songs.Length > 0 && albums.Length > 0)
+                return $"{songs} · {albums}";
+            return songs.Length > 0 ? songs : albums.Length > 0 ? albums : "歌手";
+        }
+    }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasCover))]
+    public partial Bitmap? Cover { get; set; }
+
+    public bool HasCover => Cover is not null;
+
+    private async Task LoadCoverAsync()
+    {
+        var bitmap = await RemoteImage.LoadAsync(Info.AvatarUrl, 200);
         if (bitmap is not null)
             Cover = bitmap;
     }

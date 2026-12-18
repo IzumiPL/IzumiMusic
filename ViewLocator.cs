@@ -35,6 +35,7 @@ public class ViewLocator : IDataTemplate
             _ when type == typeof(LocalPageViewModel) => typeof(LocalPage),
             _ when type == typeof(SettingsPageViewModel) => typeof(SettingsPage),
             _ when type == typeof(SearchPageViewModel) => typeof(SearchPage),
+            _ when type == typeof(DetailPageViewModel) => typeof(DetailPage),
             _ => null,
         };
 

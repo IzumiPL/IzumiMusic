@@ -1,12 +1,313 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:models="using:Lunote.Models"
              xmlns:pvm="using:Lunote.ViewModels.Pages"
              xmlns:ctl="using:Lunote.Views.Controls"
+             xmlns:ui="https://izumiui.dev"
              x:Class="Lunote.Views.Pages.SearchPage"
              x:DataType="pvm:SearchPageViewModel">
 
+    <UserControl.Styles>
+        <Style Selector="TabStripItem">
+            <Setter Property="Cursor" Value="Hand"></Setter>
+        </Style>
+    </UserControl.Styles>
+
+    <!--
+      搜索结果页: 顶部 PageHeader + SegmentedBar 切四段 (歌曲 / 专辑 / 歌单 / 歌手).
+      歌曲段复用 TrackList (虚拟化 + 行首播放态); 其余三段用卡片墙, 滚到底由代码后置
+      发 LoadMoreSearchMessage 翻页. 状态文案显示在分段条右侧.
+      点专辑 / 歌单 / 歌手卡片都是切到对应详情页看曲目列表, 返回统一走标题栏的返回箭头.
+    -->
     <Grid RowDefinitions="Auto,*">
-        <ctl:PageHeader Grid.Row="0" />
-        <ctl:TrackList Grid.Row="1" Margin="0,0,0,16" />
+        <!--  搜索抬头 + 分段条  -->
+        <StackPanel Grid.Row="0">
+            <ctl:PageHeader />
+            <Grid ColumnDefinitions="Auto,*" Margin="2,0,2,12">
+                <TabStrip Grid.Column="0" HorizontalAlignment="Left" Classes="pf"
+                          SelectedIndex="{Binding SelectedTabIndex, Mode=TwoWay}">
+                    <TabStripItem Content="歌曲"></TabStripItem>
+                    <TabStripItem Content="专辑"></TabStripItem>
+                    <TabStripItem Content="歌单"></TabStripItem>
+                    <TabStripItem Content="歌手"></TabStripItem>
+                </TabStrip>
+                <TextBlock
+                    Grid.Column="1"
+                    FontSize="11.5"
+                    Foreground="{DynamicResource ForegroundTertiaryBrush}"
+                    HorizontalAlignment="Right"
+                    Margin="12,0,0,0"
+                    Text="{Binding Status}"
+                    TextTrimming="CharacterEllipsis"
+                    VerticalAlignment="Center" />
+            </Grid>
+        </StackPanel>
+
+        <!--  歌曲段曲目表: 虚拟化 / 行首播放态 / 滚动翻页都沿用  -->
+        <ctl:TrackList
+            Grid.Row="1"
+            IsVisible="{Binding IsSongTab}"
+            Margin="0,0,0,16" />
+
+        <!--  专辑列表: 点一张切到专辑详情页看曲目列表  -->
+        <Panel Grid.Row="1" IsVisible="{Binding IsAlbumTab}">
+            <ui:SmoothScrollViewer
+                HorizontalScrollBarVisibility="Disabled"
+                ScrollChanged="OnResultScrollChanged"
+                VerticalScrollBarVisibility="Auto">
+                <ItemsControl ItemsSource="{Binding Albums}" Margin="0,0,6,16">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel Orientation="Horizontal" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="models:AlbumCard">
+                            <Button
+                                Classes="card"
+                                Command="{Binding $parent[UserControl].((pvm:SearchPageViewModel)DataContext).OpenAlbumCommand}"
+                                CommandParameter="{Binding}"
+                                Margin="0,0,14,10"
+                                ToolTip.Tip="{Binding Name}">
+                                <StackPanel Spacing="8" Width="150">
+                                    <Border
+                                        Background="{DynamicResource SurfaceMutedBrush}"
+                                        ClipToBounds="True"
+                                        CornerRadius="12"
+                                        Height="150"
+                                        Width="150">
+                                        <Panel>
+                                            <ui:Icon
+                                                Foreground="{DynamicResource ForegroundTertiaryBrush}"
+                                                Height="36"
+                                                HorizontalAlignment="Center"
+                                                Source="{x:Static ui:IzumiIcon.Album}"
+                                                VerticalAlignment="Center"
+                                                Width="36" />
+                                            <Image
+                                                IsVisible="{Binding HasCover}"
+                                                Source="{Binding Cover}"
+                                                Stretch="UniformToFill" />
+                                            <Panel Classes="cardPlay">
+                                                <Border Background="#59000000" />
+                                                <Border
+                                                    Background="{DynamicResource PrimaryBrush}"
+                                                    CornerRadius="20"
+                                                    Height="40"
+                                                    HorizontalAlignment="Center"
+                                                    VerticalAlignment="Center"
+                                                    Width="40">
+                                                    <ui:Icon
+                                                        Foreground="{DynamicResource ForegroundOnBrush}"
+                                                        Height="16"
+                                                        HorizontalAlignment="Center"
+                                                        Source="{x:Static ui:IzumiIcon.PlaySolid}"
+                                                        VerticalAlignment="Center"
+                                                        Width="16" />
+                                                </Border>
+                                            </Panel>
+                                        </Panel>
+                                    </Border>
+                                    <StackPanel Spacing="2">
+                                        <TextBlock
+                                            FontSize="12.5"
+                                            Foreground="{DynamicResource ForegroundBrush}"
+                                            Text="{Binding Name}"
+                                            TextTrimming="CharacterEllipsis" />
+                                        <TextBlock
+                                            FontSize="10.5"
+                                            Foreground="{DynamicResource ForegroundTertiaryBrush}"
+                                            Text="{Binding Artist}"
+                                            TextTrimming="CharacterEllipsis" />
+                                        <TextBlock
+                                            FontSize="10.5"
+                                            Foreground="{DynamicResource ForegroundTertiaryBrush}"
+                                            Text="{Binding SongCountText}" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ui:SmoothScrollViewer>
+        </Panel>
+
+        <!--  歌单: 点开走推荐歌单页, 和首页歌单卡同一套数据  -->
+        <Panel Grid.Row="1" IsVisible="{Binding IsPlaylistTab}">
+            <ui:SmoothScrollViewer
+                HorizontalScrollBarVisibility="Disabled"
+                ScrollChanged="OnResultScrollChanged"
+                VerticalScrollBarVisibility="Auto">
+                <ItemsControl ItemsSource="{Binding Playlists}" Margin="0,0,6,16">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel Orientation="Horizontal" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="models:DiscoverCard">
+                            <Button
+                                Classes="card"
+                                Command="{Binding $parent[UserControl].((pvm:SearchPageViewModel)DataContext).OpenPlaylistCommand}"
+                                CommandParameter="{Binding}"
+                                Margin="0,0,14,6"
+                                ToolTip.Tip="{Binding Name}">
+                                <StackPanel Spacing="7" Width="142">
+                                    <Border
+                                        Background="{DynamicResource SurfaceMutedBrush}"
+                                        ClipToBounds="True"
+                                        CornerRadius="10"
+                                        Height="142"
+                                        Width="142">
+                                        <Panel>
+                                            <ui:Icon
+                                                Foreground="{DynamicResource ForegroundTertiaryBrush}"
+                                                Height="34"
+                                                HorizontalAlignment="Center"
+                                                Source="{x:Static ui:IzumiIcon.Album}"
+                                                VerticalAlignment="Center"
+                                                Width="34" />
+                                            <Image
+                                                IsVisible="{Binding HasCover}"
+                                                Source="{Binding Cover}"
+                                                Stretch="UniformToFill" />
+                                            <Panel Classes="cardPlay">
+                                                <Border Background="#59000000" />
+                                                <Border
+                                                    Background="{DynamicResource PrimaryBrush}"
+                                                    CornerRadius="20"
+                                                    Height="40"
+                                                    HorizontalAlignment="Center"
+                                                    VerticalAlignment="Center"
+                                                    Width="40">
+                                                    <ui:Icon
+                                                        Foreground="{DynamicResource ForegroundOnBrush}"
+                                                        Height="16"
+                                                        HorizontalAlignment="Center"
+                                                        Source="{x:Static ui:IzumiIcon.Play}"
+                                                        VerticalAlignment="Center"
+                                                        Width="16" />
+                                                </Border>
+                                            </Panel>
+                                        </Panel>
+                                    </Border>
+                                    <TextBlock
+                                        FontSize="12.5"
+                                        Foreground="{DynamicResource ForegroundBrush}"
+                                        Text="{Binding Name}"
+                                        TextTrimming="CharacterEllipsis" />
+                                    <TextBlock
+                                        FontSize="10.5"
+                                        Foreground="{DynamicResource ForegroundTertiaryBrush}"
+                                        Text="{Binding Caption}"
+                                        TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ui:SmoothScrollViewer>
+        </Panel>
+
+        <!--  歌手: 圆形头像, 点一下切到歌手详情页看热门歌曲  -->
+        <Panel Grid.Row="1" IsVisible="{Binding IsSingerTab}">
+            <ui:SmoothScrollViewer
+                HorizontalScrollBarVisibility="Disabled"
+                ScrollChanged="OnResultScrollChanged"
+                VerticalScrollBarVisibility="Auto">
+                <ItemsControl ItemsSource="{Binding Singers}" Margin="0,0,6,16">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel Orientation="Horizontal" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="models:SingerCard">
+                            <Button
+                                Classes="card"
+                                Command="{Binding $parent[UserControl].((pvm:SearchPageViewModel)DataContext).OpenSingerCommand}"
+                                CommandParameter="{Binding}"
+                                HorizontalContentAlignment="Center"
+                                Margin="0,0,12,14"
+                                ToolTip.Tip="{Binding Name}">
+                                <StackPanel
+                                    HorizontalAlignment="Center"
+                                    Spacing="7"
+                                    Width="118">
+                                    <Border
+                                        Background="{DynamicResource SurfaceMutedBrush}"
+                                        ClipToBounds="True"
+                                        CornerRadius="52"
+                                        Height="104"
+                                        HorizontalAlignment="Center"
+                                        Width="104">
+                                        <Panel>
+                                            <ui:Icon
+                                                Foreground="{DynamicResource ForegroundTertiaryBrush}"
+                                                Height="36"
+                                                HorizontalAlignment="Center"
+                                                Source="{x:Static ui:IzumiIcon.People}"
+                                                VerticalAlignment="Center"
+                                                Width="36" />
+                                            <Image
+                                                IsVisible="{Binding HasCover}"
+                                                Source="{Binding Cover}"
+                                                Stretch="UniformToFill" />
+                                        </Panel>
+                                    </Border>
+                                    <TextBlock
+                                        FontSize="12.5"
+                                        FontWeight="SemiBold"
+                                        Foreground="{DynamicResource ForegroundBrush}"
+                                        HorizontalAlignment="Center"
+                                        MaxWidth="118"
+                                        Text="{Binding Name}"
+                                        TextAlignment="Center"
+                                        TextTrimming="CharacterEllipsis" />
+                                    <TextBlock
+                                        FontSize="10.5"
+                                        Foreground="{DynamicResource ForegroundTertiaryBrush}"
+                                        HorizontalAlignment="Center"
+                                        MaxWidth="118"
+                                        Text="{Binding MetaText}"
+                                        TextAlignment="Center"
+                                        TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ui:SmoothScrollViewer>
+        </Panel>
+
+        <!--  非歌曲段的空状态  -->
+        <TextBlock
+            Classes="hint"
+            HorizontalAlignment="Center"
+            IsVisible="{Binding AlbumEmptyVisible}"
+            MaxWidth="420"
+            Text="{Binding EmptyText}"
+            TextAlignment="Center"
+            TextWrapping="Wrap"
+            VerticalAlignment="Center" />
+        <TextBlock
+            Classes="hint"
+            HorizontalAlignment="Center"
+            IsVisible="{Binding PlaylistEmptyVisible}"
+            MaxWidth="420"
+            Text="{Binding EmptyText}"
+            TextAlignment="Center"
+            TextWrapping="Wrap"
+            VerticalAlignment="Center" />
+        <TextBlock
+            Classes="hint"
+            HorizontalAlignment="Center"
+            IsVisible="{Binding SingerEmptyVisible}"
+            MaxWidth="420"
+            Text="{Binding EmptyText}"
+            TextAlignment="Center"
+            TextWrapping="Wrap"
+            VerticalAlignment="Center" />
     </Grid>
 </UserControl>
+
