@@ -1,4 +1,5 @@
 using System;
+using System.Collections.ObjectModel;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Media;
@@ -25,17 +26,93 @@ public enum MusicPage
     Detail,
 }
 
-/// <summary>排行榜选择器里的一张榜。</summary>
-public sealed partial class ToplistRow(ToplistEntry entry) : ObservableObject
+/// <summary>
+/// 排行榜卡片：两种封面、播放量、更新日期、前三首预览。
+///
+/// 全部来自一次 <see cref="ToplistInfo"/>（GetAll 目录接口）：
+/// 顶部精选卡用 <see cref="Thumb"/>，下方「全部榜单」海报墙用 <see cref="Poster"/>。
+/// 两张图分开存、分开加载，哪种卡片只取自己那张，不白占一份内存。
+/// </summary>
+public sealed partial class ToplistRow(ToplistInfo info) : ObservableObject
 {
-    public ToplistEntry Entry { get; } = entry;
+    public ToplistInfo Info { get; } = info;
+
+    public ToplistEntry Entry { get; } = info.Entry;
 
     public string Name => Entry.Name;
 
     public string Caption => Entry.Caption;
 
+    public int Id => Entry.Id;
+
+    /// <summary>精选卡小封面地址（接口 frontPicUrl）。</summary>
+    public string ThumbUrl => Info.ThumbUrl;
+
+    /// <summary>全部榜单海报地址（接口 headPicUrl）。</summary>
+    public string PosterUrl => Info.PosterUrl;
+
     [ObservableProperty]
     public partial bool IsSelected { get; set; }
+
+    /// <summary>顶部精选卡的小方图。闲置释放时一起摘掉。</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasThumb))]
+    public partial Bitmap? Thumb { get; set; }
+
+    public bool HasThumb => Thumb is not null;
+
+    /// <summary>「全部榜单」海报墙的大图。闲置释放时一起摘掉。</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasPoster))]
+    public partial Bitmap? Poster { get; set; }
+
+    public bool HasPoster => Poster is not null;
+
+    /// <summary>播放量换算后的文字，例如「1930.0万」。</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasListenCount))]
+    public partial string PlayCountText { get; set; } = "";
+
+    public bool HasListenCount => PlayCountText.Length > 0;
+
+    /// <summary>更新日期，例如「12-18 更新」（列表态抬头副标题用）。</summary>
+    [ObservableProperty]
+    public partial string UpdateText { get; set; } = "";
+
+    /// <summary>卡片下面的日期原文，例如「2026-12-18」。</summary>
+    [ObservableProperty]
+    public partial string DateText { get; set; } = "";
+
+    /// <summary>封面是否已经加载完（成功或失败都算）。截图等待与闲置释放判断用。</summary>
+    [ObservableProperty]
+    public partial bool IsPreviewLoaded { get; set; }
+
+    /// <summary>卡片右侧压着的前三首（名次 + 歌名 + 歌手）。</summary>
+    public ObservableCollection<ToplistPreviewItem> TopTracks { get; } = [];
+
+    /// <summary>闲置释放：把两种封面和前三首一起放掉，下次切回来重新取。</summary>
+    public void ReleasePreview()
+    {
+        Thumb = null;
+        Poster = null;
+        TopTracks.Clear();
+        PlayCountText = "";
+        UpdateText = "";
+        DateText = "";
+        IsPreviewLoaded = false;
+    }
+}
+
+/// <summary>榜单卡片上的一行预览：名次 + 歌名 + 歌手。</summary>
+public sealed class ToplistPreviewItem(int rank, string title, string artist)
+{
+    public string RankText { get; } = rank.ToString();
+
+    public string Title { get; } = title;
+
+    public string Artist { get; } = artist;
+
+    public string Text { get; } = artist.Length > 0 ? $"{title}  {artist}" : title;
 }
 
 /// <summary>
