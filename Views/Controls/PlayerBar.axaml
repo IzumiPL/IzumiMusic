@@ -274,7 +274,7 @@ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
         <Button
         BorderBrush="Transparent"
         Classes="mini"
-        Classes.toggle-active="{Binding IsShuffleOn}"
+        Classes.toggle-active-icon="{Binding IsShuffleOn}"
         Command="{Binding ToggleShuffleCommand}"
         ToolTip.Tip="随机播放">
           <PathIcon
@@ -286,7 +286,7 @@ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
         <ui:ToolButton
         Classes="transparent icon"
         Command="{Binding PrevTrackCommand}"
-        Content="{x:Static ui:IzumiIcon.SkipStartFill}"
+        Content="{x:Static ui:IzumiIcon.RewindFill}"
         Foreground="{DynamicResource ForegroundBrush}"
         IconHeight="14"
         IconWidth="14"
@@ -316,7 +316,7 @@ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
         <ui:ToolButton
         Classes="transparent icon"
         Command="{Binding NextTrackCommand}"
-        Content="{x:Static ui:IzumiIcon.SkipEndFill}"
+        Content="{x:Static ui:IzumiIcon.FastForwardFill}"
         Foreground="{DynamicResource ForegroundBrush}"
         IconHeight="14"
         IconWidth="14"
@@ -327,7 +327,7 @@ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
         Background="{DynamicResource TransparentBackgroundBrush}"
         BorderBrush="Transparent"
         Classes="mini"
-        Classes.toggle-active="{Binding IsRepeatOn}"
+        Classes.toggle-active-icon="{Binding IsRepeatOn}"
         Command="{Binding CycleRepeatCommand}"
         ToolTip.Tip="{Binding RepeatTip}">
           <Panel>
@@ -368,6 +368,7 @@ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
         VerticalAlignment="Center"
         Width="38" />
         <ctl:SeekBar
+        Cursor="Hand"
         FillBrush="{DynamicResource PrimaryBrush}"
         Grid.Column="1"
         Height="14"
