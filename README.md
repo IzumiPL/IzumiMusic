@@ -22,7 +22,7 @@
 - 首页推荐、每日推荐
 - 首页「听「xxx」的也在听」：登录后按当前账号画像推荐单曲，3 × 3 排列，悬停在推荐区域上显示左右翻页按钮；单曲行支持右键菜单（添加到我喜欢 / 添加到歌单 / 下一首播放 / 添加到播放列表 / 复制歌名 / 查看歌手与专辑）
 - 按关键词搜索歌曲、专辑、歌单、歌手,顶部用 SegmentedBar 分段切换,各分段都支持滚动分页加载；点击专辑 / 歌手 / 歌单卡片切换页面查看曲目列表,统一通过标题栏返回按钮返回
-- 查看官方排行榜及榜单歌曲
+- 排行榜采用 QQ 音乐式布局：顶部四张巅峰榜精选卡 + 「全部榜单」海报墙（两种封面、播放量、日期与前三首预览），悬停封面显示居中播放键，点击卡片查看该榜曲目列表
 - 浏览电台推荐,支持电台歌曲自动续播
 - 查看个人歌单、我喜欢的歌曲及已购数字专辑
 - 创建、删除、重命名歌单,编辑歌单简介和封面
@@ -187,6 +187,7 @@ Linux 桌面环境需要可用的 D-Bus 会话总线启动应用后,兼容 MPRIS
 | 获取歌词 | `GetLyricAsync()` | `Track` | `Task<string?>` | `await QQMusicClient.GetLyricAsync(track);` |
 | 获取歌词与中文译文 | `GetLyricsAsync()` | `Track` | `Task<SongLyrics?>` | `await QQMusicClient.GetLyricsAsync(track);` |
 | 获取排行榜歌曲 | `GetToplistSongsAsync()` | `topid`、`limit`、`begin` | `Task<IReadOnlyList<Track>>` | `await QQMusicClient.GetToplistSongsAsync(26);` |
+| 获取全部榜单目录 | `GetToplistDirectoryAsync()` | — | `Task<IReadOnlyList<ToplistDirectoryGroup>>` | `await QQMusicClient.GetToplistDirectoryAsync();` |
 | 获取个人歌单 | `GetMyPlaylistsAsync()` | `CancellationToken` | `Task<IReadOnlyList<PlaylistBrief>>` | `await QQMusicClient.GetMyPlaylistsAsync();` |
 | 获取歌单歌曲 | `GetPlaylistSongsAsync()` | `dissId`、`limit` | `Task<IReadOnlyList<Track>>` | `await QQMusicClient.GetPlaylistSongsAsync(dissId);` |
 | 获取我喜欢的歌曲 | `GetLikedAsync()` | `limit` | `Task<IReadOnlyList<Track>>` | `await QQMusicClient.GetLikedAsync();` |
