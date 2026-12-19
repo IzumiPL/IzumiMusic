@@ -57,6 +57,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         PageCatalog.Current.Register(new LocalPageViewModel());
         PageCatalog.Current.Register(new SettingsPageViewModel());
         PageCatalog.Current.Register(new SearchPageViewModel());
+        PageCatalog.Current.Register(new DetailPageViewModel());
 
         LocalCatalog.Current.Load();
         LocalCatalog.Current.Changed += (_, _) => OnPropertyChanged(nameof(NavKey));
@@ -150,6 +151,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     internal LocalPageViewModel LocalPage => PageOf<LocalPageViewModel>();
     internal SettingsPageViewModel SettingsPage => PageOf<SettingsPageViewModel>();
     internal SearchPageViewModel SearchPage => PageOf<SearchPageViewModel>();
+    internal DetailPageViewModel DetailPage => PageOf<DetailPageViewModel>();
 
     /// <summary>当前页面。绑定给 <c>StackContent.Content</c>，换对象就是一次转场。</summary>
     [ObservableProperty]

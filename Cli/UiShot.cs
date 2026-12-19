@@ -123,6 +123,13 @@ public static class UiShot
                 await Task.Delay(100);
         }
 
+        // 排行榜卡片墙：封面 / 播放量 / 前三首都是异步取的，等预览齐了再截。
+        if (vm.CurrentPage is ToplistPageViewModel toplist && toplist.IsCardsVisible)
+        {
+            for (var i = 0; i < 40 && toplist.Toplists.Any(row => !row.IsPreviewLoaded); i++)
+                await Task.Delay(150);
+        }
+
         // 已购页切到「专辑」分段，看卡片墙和空状态。
         if (Program.ShotAlbumTab)
         {

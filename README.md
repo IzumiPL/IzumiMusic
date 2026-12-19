@@ -1,6 +1,16 @@
+<p align="center">
+  <img width="18%" align="center" src="Assets/app.png" alt="logo">
+</p >
+
 <h1 align="center">Lunote</h1>
 
-基于 **Avalonia + IzumiUI** 的跨平台桌面音乐播放器,整合 QQ 音乐在线曲库与本地音乐在线歌曲和本地歌曲共用播放队列、播放控制及歌词界面
+<div align="center">
+
+[![MIT](https://img.shields.io/badge/License-GPL-blue?color=#4ec820)](LICENSE)
+[![Avalonia](https://img.shields.io/badge/Avalonia-(12.1.4)-blue?color=%238b44ac)](https://avaloniaui.net/)
+[![Platform](https://img.shields.io/badge/Platform-Win32%20%7C%20Linux%20%7C%20macOS-00aff1)](https://github.com/IzumiPL/Lunote)
+
+</div>
 
 ![gallery](/LyricsView.png)
 
@@ -10,8 +20,9 @@
 
 - QQ / 微信扫码登录,保存并恢复登录状态
 - 首页推荐、每日推荐
-- 按关键词搜索歌曲,并支持分页加载
-- 查看官方排行榜及榜单歌曲
+- 首页「听「xxx」的也在听」：登录后按当前账号画像推荐单曲，3 × 3 排列，悬停在推荐区域上显示左右翻页按钮；单曲行支持右键菜单（添加到我喜欢 / 添加到歌单 / 下一首播放 / 添加到播放列表 / 复制歌名 / 查看歌手与专辑）
+- 按关键词搜索歌曲、专辑、歌单、歌手,顶部用 SegmentedBar 分段切换,各分段都支持滚动分页加载；点击专辑 / 歌手 / 歌单卡片切换页面查看曲目列表,统一通过标题栏返回按钮返回
+- 排行榜采用 QQ 音乐式布局：顶部四张巅峰榜精选卡 + 「全部榜单」海报墙（两种封面、播放量、日期与前三首预览），悬停封面显示居中播放键，点击卡片查看该榜曲目列表
 - 浏览电台推荐,支持电台歌曲自动续播
 - 查看个人歌单、我喜欢的歌曲及已购数字专辑
 - 创建、删除、重命名歌单,编辑歌单简介和封面
@@ -36,6 +47,7 @@
 - 随机播放、关闭循环、列表循环、单曲循环
 - 在线音频流式缓冲；本地文件与在线歌曲使用统一播放链路
 - 播放队列支持查看、定位当前歌曲及管理队列项目
+- 曲目列表右键菜单：添加到（二级菜单里是「我喜欢」与账号歌单）/ 下一首播放 / 添加到播放列表 / 复制歌名 / 查看歌手与专辑
 - 切换页面或搜索歌曲不会意外替换当前播放队列
 - 电台队列接近末尾时自动获取后续歌曲
 - 播放失败时尝试跳过当前歌曲；连续失败达到阈值后停止播放并提示
@@ -47,8 +59,10 @@
 ### 歌词与桌面歌词
 
 - 歌词页面显示专辑封面和逐行歌词
+- 非中文歌曲自动获取中文翻译歌词,播放条上的「译」按钮统一控制是否显示译文
+- 歌词页开启译文时,每句原文下方显示对应译文
 - 歌词根据播放进度自动滚动；手动滚动后暂时停止自动跟随
-- 提供独立桌面歌词窗口
+- 提供独立桌面歌词窗口；双行模式下第二行显示当前句译文（当前句没有译文时退回下一句原文）,单行模式与播放岛不显示译文
 - 可设置桌面歌词字体、字号、行数、对齐方式和播放状态颜色
 - 保存桌面歌词窗口位置,并在原位置不可用时回退到可见屏幕区域
 - Windows 支持桌面歌词窗口鼠标穿透 / 锁定相关操作
@@ -78,9 +92,9 @@
 
 ### 2. 搜索与播放在线歌曲
 
-1. 打开搜索页面,输入歌曲名、歌手名或相关关键词
-2. 从搜索结果中选择歌曲
-3. 点击歌曲播放,歌曲会进入当前播放队列
+1. 在标题栏搜索框输入歌曲名、专辑名、歌单名、歌手名或相关关键词
+2. 搜索页顶部通过「歌曲 / 专辑 / 歌单 / 歌手」分段切换结果类型,各分段滚到底自动加载下一页
+3. 歌曲分段点击歌曲即可播放,歌曲会进入当前播放队列;专辑 / 歌单 / 歌手分段点击卡片会切换到对应详情页并显示曲目列表(专辑显示整张专辑曲目,歌手显示热门歌曲并支持滚动加载更多),可点单曲播放或「播放全部」「随机播放」;点标题栏左上角返回按钮回到搜索结果,各分段结果和滚动位置保持不变
 4. 打开播放队列可以查看当前队列,并对队列中的歌曲进行管理
 5. 在设置中选择播放音质若账号无对应权限,服务端可能无法提供所选音质
 
@@ -108,6 +122,8 @@
 ### 5. 桌面歌词
 
 在播放歌曲并获取到歌词后,可以通过播放界面或全局快捷键显示 / 隐藏桌面歌词桌面歌词的字体、字号、颜色、行数和对齐方式可在设置中调整
+
+播放条右侧的「译」按钮控制是否显示中文译文（开关状态保存在 `settings.json` 的 `ShowLyricTranslation`,默认开启）：开启后歌词页在每句原文下方显示译文；桌面歌词双行模式的第二行显示当前句译文（当前句没有译文时退回下一句原文）,单行模式不显示译文；播放岛始终只显示原文
 
 ### 6. 缓存设置
 
@@ -158,20 +174,27 @@ Linux 桌面环境需要可用的 D-Bus 会话总线启动应用后,兼容 MPRIS
 | 获取会员信息 | `QueryAccountAsync()` | `CancellationToken` | `Task<AccountInfo?>` | `var info = await QQMusicClient.QueryAccountAsync();` |
 | 首页推荐 | `GetRecommendSectionsAsync()` | `page`、`size` | `Task<IReadOnlyList<RecommendSection>>` | `await QQMusicClient.GetRecommendSectionsAsync();` |
 | 推荐歌单 | `GetRecommendedPlaylistsAsync()` | `page` | `Task<IReadOnlyList<DiscoverPlaylist>>` | `await QQMusicClient.GetRecommendedPlaylistsAsync();` |
+| 听「xxx」的也在听 | `GetAlsoListeningAsync()` | `CancellationToken` | `Task<AlsoListeningResult?>` | `await QQMusicClient.GetAlsoListeningAsync();` |
 | 歌单广场 | `GetDiscoverPlaylistsAsync()` | `count`、`ct`、`start` | `Task<IReadOnlyList<DiscoverPlaylist>>` | `await QQMusicClient.GetDiscoverPlaylistsAsync(20);` |
 | 每日推荐 | `GetDailyAsync()` | `CancellationToken` | `Task<IReadOnlyList<Track>>` | `await QQMusicClient.GetDailyAsync();` |
 | 为你推荐歌曲 | `GetForYouAsync()` | `CancellationToken` | `Task<IReadOnlyList<Track>>` | `await QQMusicClient.GetForYouAsync();` |
 | 搜索歌曲 | `SearchSongsAsync()` | `query`、`limit`、`page` | `Task<IReadOnlyList<Track>>` | `await QQMusicClient.SearchSongsAsync("周杰伦", 20, 1);` |
+| 搜索专辑 | `SearchAlbumsAsync()` | `query`、`limit`、`page` | `Task<IReadOnlyList<AlbumSearchResult>>` | `await QQMusicClient.SearchAlbumsAsync("周杰伦", 20, 1);` |
+| 搜索歌单 | `SearchPlaylistsAsync()` | `query`、`limit`、`page` | `Task<IReadOnlyList<DiscoverPlaylist>>` | `await QQMusicClient.SearchPlaylistsAsync("周杰伦", 20, 1);` |
+| 搜索歌手 | `SearchSingersAsync()` | `query`、`limit`、`page` | `Task<IReadOnlyList<SingerSearchResult>>` | `await QQMusicClient.SearchSingersAsync("周杰伦", 20, 1);` |
 | 获取歌曲详情 | `SongDetailAsync()` | `Track` | `Task<Track?>` | `await QQMusicClient.SongDetailAsync(track);` |
 | 获取播放地址 | `GetStreamAsync()` | `Track`、`Quality` | `Task<StreamInfo?>` | `await QQMusicClient.GetStreamAsync(track);` |
 | 获取歌词 | `GetLyricAsync()` | `Track` | `Task<string?>` | `await QQMusicClient.GetLyricAsync(track);` |
+| 获取歌词与中文译文 | `GetLyricsAsync()` | `Track` | `Task<SongLyrics?>` | `await QQMusicClient.GetLyricsAsync(track);` |
 | 获取排行榜歌曲 | `GetToplistSongsAsync()` | `topid`、`limit`、`begin` | `Task<IReadOnlyList<Track>>` | `await QQMusicClient.GetToplistSongsAsync(26);` |
+| 获取全部榜单目录 | `GetToplistDirectoryAsync()` | — | `Task<IReadOnlyList<ToplistDirectoryGroup>>` | `await QQMusicClient.GetToplistDirectoryAsync();` |
 | 获取个人歌单 | `GetMyPlaylistsAsync()` | `CancellationToken` | `Task<IReadOnlyList<PlaylistBrief>>` | `await QQMusicClient.GetMyPlaylistsAsync();` |
 | 获取歌单歌曲 | `GetPlaylistSongsAsync()` | `dissId`、`limit` | `Task<IReadOnlyList<Track>>` | `await QQMusicClient.GetPlaylistSongsAsync(dissId);` |
 | 获取我喜欢的歌曲 | `GetLikedAsync()` | `limit` | `Task<IReadOnlyList<Track>>` | `await QQMusicClient.GetLikedAsync();` |
 | 获取已购歌曲 | `GetPurchasedAsync()` | `CancellationToken` | `Task<IReadOnlyList<Track>>` | `await QQMusicClient.GetPurchasedAsync();` |
 | 获取已购专辑 | `GetPurchasedAlbumsAsync()` | `CancellationToken` | `Task<IReadOnlyList<PurchasedAlbum>>` | `await QQMusicClient.GetPurchasedAlbumsAsync();` |
 | 获取专辑歌曲 | `GetAlbumSongsAsync()` | `albumMid` | `Task<IReadOnlyList<Track>>` | `await QQMusicClient.GetAlbumSongsAsync(albumMid);` |
+| 获取歌手歌曲 | `GetSingerSongsAsync()` | `singerMid`、`begin`、`num` | `Task<SingerSongsPage>` | `await QQMusicClient.GetSingerSongsAsync(singerMid, 0, 50);` |
 | 创建歌单 | `CreatePlaylistAsync()` | `name` | `Task<long>` | `await QQMusicClient.CreatePlaylistAsync("我的歌单");` |
 | 删除歌单 | `DeletePlaylistAsync()` | `tid` | `Task` | `await QQMusicClient.DeletePlaylistAsync(tid);` |
 | 重命名歌单 | `RenamePlaylistAsync()` | `tid`、`name` | `Task` | `await QQMusicClient.RenamePlaylistAsync(tid, "新名称");` |
@@ -258,7 +281,48 @@ var page1 = await QQMusicClient.SearchSongsAsync("周杰伦", 20, 1);
 
 // 第二页
 var page2 = await QQMusicClient.SearchSongsAsync("周杰伦", 20, 2);
+
+// 专辑 / 歌单 / 歌手搜索（分页参数与歌曲一致）
+IReadOnlyList<AlbumSearchResult> albums =
+    await QQMusicClient.SearchAlbumsAsync("周杰伦", 20, 1);
+
+IReadOnlyList<DiscoverPlaylist> playlists =
+    await QQMusicClient.SearchPlaylistsAsync("周杰伦", 20, 1);
+
+IReadOnlyList<SingerSearchResult> singers =
+    await QQMusicClient.SearchSingersAsync("周杰伦", 20, 1);
 ```
+
+搜索类型说明：
+
+- 四类搜索共用 `DoSearchForQQMusicDesktop` 接口，通过 `search_type` 区分：`0` 歌曲、`1` 歌手、`2` 专辑、`3` 歌单；共用同一条请求限流闸门（间隔至少 1 秒）
+- 回包结构统一为 `body.{key}.list`，四类分别对应 `song` / `singer` / `album` / `songlist`
+- 登录态搜索为空时会自动退回匿名搜索再确认一次；歌曲搜索在 desktop 入口失败时还会退回 `client_search_cp`，其余三类失败由调用方处理异常
+- 三类结果模型：`AlbumSearchResult`、`DiscoverPlaylist`（与首页歌单卡共用）、`SingerSearchResult`，均定义在 `Services/QQMusic/QQMusicClient.Search.cs`（`DiscoverPlaylist` 在 `QQMusicClient.Recommend.cs`）
+
+详情页数据（点击专辑 / 歌手卡片后加载）：
+
+```csharp
+// 专辑详情：整张专辑的曲目
+IReadOnlyList<Track> albumSongs =
+    await QQMusicClient.GetAlbumSongsAsync(albums[0].Mid);
+
+// 歌手详情：热门歌曲（按热度排序，可分页）
+SingerSongsPage page = await QQMusicClient.GetSingerSongsAsync(
+    singerMid: singers[0].Mid,
+    begin: 0,
+    num: 50
+);
+
+Console.WriteLine($"共 {page.Total} 首，本页 {page.Tracks.Count} 首");
+
+// 滚动到底加载下一页：begin 传已加载数量
+SingerSongsPage next = await QQMusicClient.GetSingerSongsAsync(singers[0].Mid, 50, 50);
+```
+
+- 专辑详情与歌手详情都使用独立页面 `DetailPageViewModel`（`MusicPage.Detail`），由搜索页发送 `OpenAlbumDetailMessage` / `OpenSingerDetailMessage` 切换过去
+- `GetSingerSongsAsync()` 走 `musichall.song_list_server/GetSingerSongList`：`singermid` 必填，`begin` 从 0 开始，`num` 上限 100；回包 `songList[].songInfo` 交给统一的 `ParseTrack` 解析，返回 `SingerSongsPage(Tracks, Total)`
+- 返回统一走标题栏返回按钮（外壳历史栈），搜索页的当前分段、关键词结果和分页状态都会保留
 
 #### 1.4 获取歌曲播放地址
 
@@ -298,14 +362,43 @@ if (detail is not null)
 #### 1.5 获取歌词
 
 ```csharp
-// 获取 LRC 歌词文本
-string? lyric = await QQMusicClient.GetLyricAsync(track);
+using System.Collections.Generic;
+using Lunote.Models;
+using Lunote.Services;
+using Lunote.Services.QQMusic;
 
-if (!string.IsNullOrWhiteSpace(lyric))
+// 一次取回原文与中文译文（非中文歌曲才有译文）
+SongLyrics? lyrics = await QQMusicClient.GetLyricsAsync(track);
+
+if (lyrics is not null)
 {
-    Console.WriteLine(lyric);
+    // 标准 LRC 原文
+    string lrc = lyrics.Lyric;
+    // 中文译文；中文歌曲 / 纯音乐 / 无译文时为 null
+    string? translation = lyrics.Translation;
+}
+
+// 只需要原文时也可以单取
+string? lyric = await QQMusicClient.GetLyricAsync(track);
+```
+
+解析时传入译文，会按时间戳把译文挂到对应的 `LyricLine.Translation` 上；中文歌词即使带了译文也会被忽略：
+
+```csharp
+IReadOnlyList<LyricLine> lines = LyricsParser.Parse(lyrics?.Lyric, lyrics?.Translation);
+
+foreach (LyricLine line in lines)
+{
+    // line.Translation 为空串表示这句没有译文
+    Console.WriteLine($"{line.Text} -> {line.Translation}");
 }
 ```
+
+接口说明：
+
+- `GetLyricsAsync()` 优先调用 `music.musichallSong.PlayLyricInfo` 的 `GetPlayLyricInfo`，参数带 `format=1`、`trans=1`；此时 `songID` 必须是 JSON 数字，回包里的 `lyric` 与 `trans` 都是 Base64，解码后是两份时间戳一致的 LRC
+- RPC 失败时退回 `fcg_query_lyric_new.fcg`，但该入口目前只返回原文（`trans` 恒为空），此时 `Translation` 为 `null`
+- 译文中的 `//` 占位行和版权说明行会被丢弃；`SongLyrics` 定义在 `Services/QQMusic/QQMusicClient.Lyrics.cs`
 
 #### 1.6 获取推荐与排行榜
 
@@ -326,6 +419,19 @@ var forYou = await QQMusicClient.GetForYouAsync();
 var recommendedPlaylists =
     await QQMusicClient.GetRecommendedPlaylistsAsync(page: 1);
 
+// 首页「听「xxx」的也在听」（需要登录，按当前账号画像推荐）
+AlsoListeningResult? alsoListening = await QQMusicClient.GetAlsoListeningAsync();
+
+if (alsoListening is not null)
+{
+    // 种子名字（账号最近常听的歌曲 / 歌手）；为空表示没抽中带种子的模块
+    Console.WriteLine($"种子：{alsoListening.Seed}");
+    foreach (Track track in alsoListening.Tracks)
+    {
+        Console.WriteLine($"{track.Name} - {track.ArtistName}");
+    }
+}
+
 // 歌单广场
 var discoverPlaylists =
     await QQMusicClient.GetDiscoverPlaylistsAsync(
@@ -340,6 +446,14 @@ var toplist = await QQMusicClient.GetToplistSongsAsync(
     begin: 0
 );
 ```
+
+`GetAlsoListeningAsync()` 说明：
+
+- 走推荐流 `music.recommend.RecommendFeed/get_recommend_feed`（带当前账号身份）；未登录时直接返回 `null`
+- 推荐流每次从若干单曲模块里随机返回一款，方法会两路并发重试最多 4 轮，优先挑标题模板带「听「」的模块，用它的 `title_content` 作为 `Seed`
+- 都没抽中时退回任意一个单曲模块（`Seed` 为空字符串），界面用当前播放歌曲名兜底标题或显示「你可能也在听」
+- 返回的歌曲通过 `fcg_play_single_song.fcg` 补全 `Track`（含 `Mid`），首页按 9 首一页分页显示
+
 获取排行榜列表：
 
 ```csharp
@@ -586,6 +700,7 @@ dotnet run -c Debug -- --playbackcheck
 | `--rowmenu` | 检查曲目右键菜单（含播放岛队列行的三项：添加到我喜欢 / 添加到 / 从播放列表移除） |
 | `--queuecheck` | 检查播放队列行为 |
 | `--settingscheck` | 检查设置保存与恢复 |
+| `--lyriccheck` | 离线检查译文歌词解析、译文开关落盘与桌面歌词第二行规则 |
 | `--playbackcheck` | 检查播放现场持久化 |
 | `--cachecheck` | 检查磁盘缓存读写、淘汰和迁移 |
 | `--localcheck` | 检查多目录本地音乐 |
@@ -669,4 +784,3 @@ sudo ./Packaging/install-desktop.sh /usr/local/share
 ## 许可证
 
 本项目使用 [GNU General Public License v3.0](LICENSE)
-

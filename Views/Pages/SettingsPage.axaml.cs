@@ -1,4 +1,5 @@
 using System.Threading.Tasks;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
@@ -35,6 +36,12 @@ public partial class SettingsPage : UserControl
     public SettingsPage()
     {
         InitializeComponent();
+    }
+
+    protected override void OnLoaded(RoutedEventArgs e)
+    {
+        base.OnLoaded(e);
+        Avalonia.Threading.Dispatcher.UIThread.Post(() => SmoothScrollViewer.Offset = new Vector(0, 0), Avalonia.Threading.DispatcherPriority.Background);
     }
 
     /// <summary>

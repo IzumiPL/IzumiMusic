@@ -272,6 +272,14 @@ public static class RowMenuCheck
         for (var i = 0; i < 150 && vm.Tracks.Count == 0; i++)
             await Task.Delay(150);
 
+        // 榜单页现在默认是卡片墙，点开第一张榜才会露出曲目表。
+        if (FindList(window) is null && vm.ToplistPage.Toplists.FirstOrDefault() is { } first)
+        {
+            await vm.ToplistPage.OpenToplistCommand.ExecuteAsync(first);
+            for (var i = 0; i < 150 && vm.Tracks.Count == 0; i++)
+                await Task.Delay(150);
+        }
+
         await Task.Delay(500);
         return FindList(window);
     }

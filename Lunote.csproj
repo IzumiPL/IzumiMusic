@@ -6,12 +6,12 @@
         <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
         <ApplicationManifest>app.manifest</ApplicationManifest>
         <ApplicationIcon>Assets\app.ico</ApplicationIcon>
+        <UserSecretsId>3ec8d103-7317-4d30-8b07-248e16af1eae</UserSecretsId>
     </PropertyGroup>
 
     <ItemGroup>
         <Folder Include="Models\" />
         <AvaloniaResource Include="Assets\**" />
-        <Folder Include="Packages\LiquidGlass.Window\" />
         <Folder Include="Utils\" />
     </ItemGroup>
 

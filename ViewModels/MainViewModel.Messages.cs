@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Lunote.Messaging;
@@ -92,9 +93,9 @@ public partial class MainViewModel
         });
 
         AppMessage.Handle<RenamePlaylistRequestMessage>(this, _ => OpenRename());
-        AppMessage.Handle<NewPlaylistCoverMessage>(this, message =>SetNewPlaylistCover(message.Bitmap, message.Path));
+        AppMessage.Handle<NewPlaylistCoverMessage>(this, message => SetNewPlaylistCover(message.Bitmap, message.Path));
         AppMessage.Handle<ClearNewPlaylistCoverMessage>(this, _ => ClearNewPlaylistCover());
-        AppMessage.Handle<SubmitCreatePlaylistMessage>(this, message =>  message.Completion = SubmitCreatePlaylistAsync(message));
+        AppMessage.Handle<SubmitCreatePlaylistMessage>(this, message => message.Completion = SubmitCreatePlaylistAsync(message));
         AppMessage.Handle<SubmitRenamePlaylistMessage>(this, message => message.Completion = SubmitRenamePlaylistAsync(message));
         AppMessage.Handle<CloseLyricsRequestMessage>(this, _ => { IsLyricsOpen = false; });
         AppMessage.Handle<ShutdownMessage>(this, _ => Dispose());
@@ -103,7 +104,10 @@ public partial class MainViewModel
 
         AppMessage.Handle<ToggleDesktopLyricsMessage>(this, _ => ToggleDesktopLyrics());
         AppMessage.Handle<FullScreenButtonMessage>(this, message => FullScreenButtonIsVisible = message.Visible);
-        AppMessage.Handle<DesktopLyricsClosedMessage>(this, _ => { if (IsDesktopLyricsOpen) IsDesktopLyricsOpen = false; });
+        AppMessage.Handle<DesktopLyricsClosedMessage>(this, _ =>
+        {
+            if (IsDesktopLyricsOpen) IsDesktopLyricsOpen = false;
+        });
 
         // 设置页直接写配置，外壳这边把绑在旧值上的属性重新喊一遍。
         AppMessage.Handle<DesktopLyricsStyleChangedMessage>(this, _ =>
@@ -143,6 +147,7 @@ public partial class MainViewModel
         message.Commands.Add(new TrackMenuCommand("复制歌名和歌手", TrackMenuAction.CopyTitleAndArtist));
         message.Commands.Add(new TrackMenuCommand($"查看歌手 {message.Row.Artist}", TrackMenuAction.ViewArtist));
         message.Commands.Add(new TrackMenuCommand($"查看专辑 {message.Row.Album}", TrackMenuAction.ViewAlbum));
+        message.Commands.Add(new TrackMenuCommand("下一首播放", TrackMenuAction.PlayNext));
         message.Commands.Add(new TrackMenuCommand("添加到播放列表", TrackMenuAction.AddToQueue));
 
         // 歌单不进一级菜单：换成二级「添加到」的子项（View 那边建菜单）。
@@ -172,6 +177,9 @@ public partial class MainViewModel
                 break;
             case TrackMenuAction.ViewAlbum:
                 await ViewAlbumAsync(message.Row);
+                break;
+            case TrackMenuAction.PlayNext:
+                await PlayNextAsync(message.Row);
                 break;
             case TrackMenuAction.AddToQueue:
                 await AddToQueueAsync(message.Row);

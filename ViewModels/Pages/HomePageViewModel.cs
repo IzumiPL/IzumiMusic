@@ -29,8 +29,9 @@ namespace Lunote.ViewModels.Pages;
 /// <item>我的歌单：登录后才有，和侧栏共用一份缓存。</item>
 /// </list>
 ///
-/// 单曲模块（以前那行「大家都在听」）和电台横幅都搬走了：首页一屏扫过去都是歌单，
-/// 想听单曲点歌单、想一直听去电台页——两种意图不该挤在同一屏里抢注意力。
+/// 按账号推荐的 '听xxx的也在听' 单曲模块也在首页: 登录后异步拉取, 不阻塞歌单主内容,
+/// 9 首一页 (3 列 x 3 行), 悬停在推荐区域上才露出翻页按钮.
+/// 电台横幅搬走了: 想一直听去电台页.
 ///
 /// 点哪张卡播的就是那个模块那一批，不会把别的模块混进来；
 /// 卡片封面走 <c>DiscoverCard.Cover</c>（按 300 解码），列表行那份 72px 的小图摊到 142 会糊。
@@ -58,6 +59,19 @@ public sealed partial class HomePageViewModel : PageViewModel
 
     /// <summary>推荐流翻到第几页。「换一批」往后翻，今日为你推荐才会换人。</summary>
     private int _feedPage = 1;
+
+    /// <summary>'也在听' 每页 3 列 x 3 行.</summary>
+    private const int AlsoListeningPageSize = 9;
+
+    /// <summary>'也在听' 的全部曲目 (接口一次给 36 首左右, 按页切出 9 首显示).</summary>
+    private readonly List<TrackRow> _alsoListening = [];
+
+    private CancellationTokenSource? _alsoListeningCts;
+
+    /// <summary>当前这份 '也在听' 属于哪个账号 (uin, 未登录为空串). 用来忽略同一账号的资料刷新.</summary>
+    private string _alsoListeningAccount = "";
+
+    private int _alsoListeningPage;
 
     public HomePageViewModel()
     {
@@ -157,13 +171,27 @@ public sealed partial class HomePageViewModel : PageViewModel
 
     public bool HasDiscover => Discover.Count > 0;
 
+    // ---------------------------------------------------------------- 听 xxx 的也在听
+
+    /// <summary>当前页的 9 首 '也在听'. 整份数据在 <see cref="_alsoListening"/> 里按页切片.</summary>
+    public ObservableCollection<TrackRow> AlsoListeningItems { get; } = [];
+
+    [ObservableProperty]
+    public partial string AlsoListeningTitle { get; set; } = "";
+
+    public bool HasAlsoListening => AlsoListeningItems.Count > 0;
+
+    public bool CanAlsoListeningPrev => _alsoListeningPage > 0;
+
+    public bool CanAlsoListeningNext => (_alsoListeningPage + 1) * AlsoListeningPageSize < _alsoListening.Count;
+
     /// <summary>排行榜卡片（热歌 / 新歌 / 飙升 / 流行指数）。</summary>
     public ObservableCollection<ChartCard> Charts { get; } = [];
 
     // ---------------------------------------------------------------- 闲置释放
 
     /// <summary>首页的数据都在两段卡片里，曲目表永远是空的，所以判断要按卡片来。</summary>
-    protected override bool HasCachedData => Loaded || ForYou.Count > 0 || Discover.Count > 0;
+    protected override bool HasCachedData => Loaded || ForYou.Count > 0 || Discover.Count > 0 || _alsoListening.Count > 0;
 
     /// <summary>
     /// 闲置释放：两段歌单卡片连同它们的封面一起扔掉（每张卡一张 300px 的图，
@@ -173,6 +201,10 @@ public sealed partial class HomePageViewModel : PageViewModel
     {
         ForYou.Clear();
         Discover.Clear();
+
+        _alsoListeningCts?.Cancel();
+        _alsoListeningCts = null;
+        ResetAlsoListening();
 
         OnPropertyChanged(nameof(HasForYou));
         OnPropertyChanged(nameof(HasDiscover));
@@ -208,6 +240,9 @@ public sealed partial class HomePageViewModel : PageViewModel
 
         IsBusy = true;
         Status = "正在挑歌单…";
+
+        // 单曲推荐单独异步拉: 它要重试抽 '听xxx' 模块, 可能比歌单慢, 不阻塞首屏.
+        StartAlsoListeningLoad();
 
         var start = _playlistStart;
         var feedPage = _feedPage;
@@ -340,6 +375,162 @@ public sealed partial class HomePageViewModel : PageViewModel
         OnPropertyChanged(changed);
     }
 
+    // ---------------------------------------------------------------- 听 xxx 的也在听
+
+    /// <summary>开始 / 重新拉取 '也在听'; 不 await, 拉回来自己通知界面.</summary>
+    private void StartAlsoListeningLoad()
+    {
+        _alsoListeningAccount = IsLoggedIn ? QQMusicClient.Account?.Uin ?? "" : "";
+        _alsoListeningCts?.Cancel();
+        var cts = new CancellationTokenSource();
+        _alsoListeningCts = cts;
+        _ = LoadAlsoListeningAsync(cts);
+    }
+
+    private async Task LoadAlsoListeningAsync(CancellationTokenSource cts)
+    {
+        var ct = cts.Token;
+        try
+        {
+            if (!IsLoggedIn)
+            {
+                ResetAlsoListening();
+                return;
+            }
+
+            var result = await QQMusicClient.GetAlsoListeningAsync(ct);
+            if (ct.IsCancellationRequested)
+                return;
+
+            if (result is null || result.Tracks.Count == 0)
+            {
+                ResetAlsoListening();
+                return;
+            }
+
+            _alsoListening.Clear();
+            foreach (var track in result.Tracks)
+            {
+                _alsoListening.Add(new TrackRow(_alsoListening.Count + 1, track, ct)
+                {
+                    IsLiked = LikedCatalog.Current.IsLiked(track.Mid),
+                });
+            }
+
+            _alsoListeningPage = 0;
+            AlsoListeningTitle = BuildAlsoListeningTitle(result.Seed);
+            MarkAlsoListeningNowPlaying();
+            ShowAlsoListeningPage();
+        }
+        catch (OperationCanceledException)
+        {
+            // 刷新 / 切账号 / 闲置释放的取消, 新的一轮会接管显示.
+        }
+        catch (Exception)
+        {
+            // 推荐只是首页的一个模块: 拉不到就把这块收起来, 不影响歌单主内容.
+            ResetAlsoListening();
+        }
+        finally
+        {
+            if (ReferenceEquals(_alsoListeningCts, cts))
+                _alsoListeningCts = null;
+        }
+    }
+
+    private static string BuildAlsoListeningTitle(string seed)
+    {
+        if (seed.Length > 0)
+            return $"听「{seed}」的也在听";
+
+        var snapshot = PlaybackSnapshot.Current;
+        if (snapshot.Track is not null && snapshot.Title.Length > 0)
+            return $"听「{snapshot.Title}」的也在听";
+
+        return "你可能也在听";
+    }
+
+    private void ShowAlsoListeningPage()
+    {
+        AlsoListeningItems.Clear();
+        var start = _alsoListeningPage * AlsoListeningPageSize;
+        var end = Math.Min(start + AlsoListeningPageSize, _alsoListening.Count);
+        for (var i = start; i < end; i++)
+            AlsoListeningItems.Add(_alsoListening[i]);
+
+        RaiseAlsoListeningChanged();
+    }
+
+    private void ResetAlsoListening()
+    {
+        _alsoListening.Clear();
+        AlsoListeningItems.Clear();
+        _alsoListeningPage = 0;
+        AlsoListeningTitle = "";
+        RaiseAlsoListeningChanged();
+    }
+
+    private void RaiseAlsoListeningChanged()
+    {
+        OnPropertyChanged(nameof(HasAlsoListening));
+        OnPropertyChanged(nameof(CanAlsoListeningPrev));
+        OnPropertyChanged(nameof(CanAlsoListeningNext));
+    }
+
+    /// <summary>'也在听' 的行不在 Tracks 里, 当前播放高亮得自己标.</summary>
+    private void MarkAlsoListeningNowPlaying()
+    {
+        var snapshot = PlaybackSnapshot.Current;
+        var key = snapshot.NowPlayingKey;
+        foreach (var row in _alsoListening)
+        {
+            var isCurrent = key.Length > 0 && row.Track.Key == key;
+            row.IsCurrent = isCurrent;
+            row.IsPlayingNow = isCurrent && snapshot.IsPlaying;
+        }
+    }
+
+    protected override void OnPlaybackChanged()
+    {
+        base.OnPlaybackChanged();
+        MarkAlsoListeningNowPlaying();
+    }
+
+    [RelayCommand]
+    private void PreviousAlsoListeningPage()
+    {
+        if (!CanAlsoListeningPrev)
+            return;
+
+        _alsoListeningPage--;
+        ShowAlsoListeningPage();
+    }
+
+    [RelayCommand]
+    private void NextAlsoListeningPage()
+    {
+        if (!CanAlsoListeningNext)
+            return;
+
+        _alsoListeningPage++;
+        ShowAlsoListeningPage();
+    }
+
+    /// <summary>点一首: 队列换成整份 '也在听', 从点的这首开始放.</summary>
+    [RelayCommand]
+    private void PlayAlsoListening(TrackRow? row)
+    {
+        if (row is not null && _alsoListening.Count > 0)
+            AppMessage.PlayList(_alsoListening, row);
+    }
+
+    [RelayCommand]
+    private void PlayAllAlsoListening()
+    {
+        if (_alsoListening.Count > 0)
+            AppMessage.PlayList(_alsoListening);
+    }
+
     // ---------------------------------------------------------------- 动作
 
     /// <summary>「换一批」：推荐流往后翻一页、歌单广场挪两段，两个模块一起换。</summary>
@@ -404,5 +595,19 @@ public sealed partial class HomePageViewModel : PageViewModel
 
         OnPropertyChanged(nameof(HasPlaylists));
         OnPropertyChanged(nameof(GreetingText));
+
+        // '也在听' 按当前账号推荐: 只有账号真的变了 (登录 / 退出 / 换号) 才清掉重拉.
+        // 启动后的 RefreshAccountAsync / LoadProfileAsync 会给同一账号再 ApplyAccount 几次,
+        // 不比较 uin 的话会把首屏刚发出的模块请求取消掉, 结果第一次进首页这块一直不加载.
+        var account = IsLoggedIn ? QQMusicClient.Account?.Uin ?? "" : "";
+        if (string.Equals(account, _alsoListeningAccount, StringComparison.Ordinal))
+            return;
+
+        _alsoListeningAccount = account;
+        _alsoListeningCts?.Cancel();
+        _alsoListeningCts = null;
+        ResetAlsoListening();
+        if (account.Length > 0 && Loaded)
+            StartAlsoListeningLoad();
     }
 }

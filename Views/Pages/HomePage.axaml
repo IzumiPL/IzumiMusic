@@ -2,22 +2,22 @@
   x:Class="Lunote.Views.Pages.HomePage"
   x:DataType="pvm:HomePageViewModel"
   xmlns="https://github.com/avaloniaui"
+  xmlns:ctl="using:Lunote.Views.Controls"
   xmlns:models="using:Lunote.Models"
   xmlns:pvm="using:Lunote.ViewModels.Pages"
   xmlns:ui="https://izumiui.dev"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
   <!--
-    首页。和别的页面不同：它不是「一个列表」，而是一屏模块，整页滚动。
-    
-    这一屏**只有歌单**：抬头 → 每日推荐大卡 → 今日为你推荐 → 精选歌单 → 排行榜 → 我的歌单。
-    单曲模块（以前那行「大家都在听」）和电台横幅都搬走了：想听单曲点歌单，
-    想一首接一首地听就去电台页——两种意图挤在同一屏里只会互相抢注意力。
-    
-    「今日为你推荐」和「精选歌单」都是歌单卡，共用同一份 DataTemplate——
-    两段只是数据来源不同（推荐流 / 歌单广场），样子没必要写两遍。
-    
-    卡片封面走 DiscoverCard.Cover（按 300 解码），列表行那份 72px 的小图摊到 142 会糊。
+  首页。和别的页面不同：它不是「一个列表」，而是一屏模块，整页滚动。
+
+  这一屏的模块: 抬头 → 每日推荐大卡 → 听「xxx」的也在听 → 今日为你推荐 → 精选歌单 → 排行榜 → 我的歌单.
+  「也在听」是登录后按账号画像推的单曲, 其余仍是歌单; 电台横幅搬去电台页了.
+
+  「今日为你推荐」和「精选歌单」都是歌单卡，共用同一份 DataTemplate——
+  两段只是数据来源不同（推荐流 / 歌单广场），样子没必要写两遍。
+
+  卡片封面走 DiscoverCard.Cover（按 300 解码），列表行那份 72px 的小图摊到 142 会糊。
   -->
   <UserControl.Resources>
     <DataTemplate x:DataType="models:DiscoverCard" x:Key="PlaylistCard">
@@ -103,9 +103,43 @@
     </DataTemplate>
   </UserControl.Resources>
 
-  <Panel>
+  <UserControl.Styles>
+    <!--  翻页键平时藏起来, 悬停在 '也在听' 推荐区域上才显示  -->
+    <Style Selector="Border.also-listening Button.page-arrow">
+      <Setter Property="Opacity" Value="0" />
+      <Setter Property="Transitions">
+        <Transitions>
+          <DoubleTransition Duration="0:0:0.12" Property="Opacity" />
+          <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.114" />
+        </Transitions>
+      </Setter>
+    </Style>
 
-    <ui:SmoothScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" Offset="{Binding OffSet, Mode=TwoWay}">
+    <Style Selector="Button.page-arrow:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="RenderTransform" Value="scale(0.92)"></Setter>
+    </Style>
+
+    <Style Selector="Border.also-listening:pointerover Button.page-arrow">
+      <Setter Property="Opacity" Value="1" />
+    </Style>
+
+    <Style Selector="Border.also-listening:pointerover Button.page-arrow:disabled /template/ ContentPresenter">
+      <Setter Property="Opacity" Value="0.32" />
+      <Setter Property="BorderBrush" Value="Transparent"></Setter>
+    </Style>
+
+    <Style Selector="Button.also-item Border.also-play-mask">
+      <Setter Property="Opacity" Value="0" />
+    </Style>
+
+    <Style Selector="Button.also-item:pointerover Border.also-play-mask">
+      <Setter Property="Opacity" Value="1" />
+    </Style>
+  </UserControl.Styles>
+
+  <Panel>
+    <ui:SmoothScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"
+                           Offset="{Binding OffSet, Mode=TwoWay}">
       <StackPanel Margin="0,0,6,8" Spacing="24">
 
         <!--  ============ 抬头：问候 + 日期 + 换一批 ============  -->
@@ -125,23 +159,16 @@
               Foreground="{DynamicResource ForegroundTertiaryBrush}"
               Text="{Binding DateText}" />
           </StackPanel>
-          <Button
-            Classes="pill"
+          <ui:PushButton
+            Classes="transparent"
             Command="{Binding ShuffleCommand}"
             Grid.Column="1"
-            ToolTip.Tip="换一批歌单">
-            <StackPanel Orientation="Horizontal" Spacing="6">
-              <ui:Icon
-                Height="13"
-                Source="{x:Static ui:IzumiIcon.ArrowClockwise}"
-                VerticalAlignment="Center"
-                Width="13" />
-              <TextBlock
-                FontSize="12"
-                Text="换一批"
-                VerticalAlignment="Center" />
-            </StackPanel>
-          </Button>
+            IconWidth="13"
+            IconHeight="13"
+            Content="换一批"
+            IconSource="{x:Static ui:IzumiIcon.ArrowClockwise}"
+            ToolTip.Tip="换一批推荐">
+          </ui:PushButton>
         </Grid>
 
         <!--  ============ 每日推荐 ============  -->
@@ -261,6 +288,186 @@
               </Panel>
             </Border>
           </Grid>
+        </Border>
+
+        <!--  ============ 听 xxx 的也在听 (按账号推荐的单曲) ============  -->
+        <Border
+          Background="Transparent"
+          Classes="also-listening"
+          IsVisible="{Binding HasAlsoListening}">
+          <StackPanel Spacing="10">
+            <StackPanel
+              Orientation="Horizontal"
+              Spacing="8"
+              VerticalAlignment="Center">
+              <Rectangle
+                Fill="{DynamicResource PrimaryBrush}"
+                Height="14"
+                RadiusX="2"
+                RadiusY="2"
+                VerticalAlignment="Center"
+                Width="3" />
+              <TextBlock
+                Classes="section"
+                MaxWidth="560"
+                Text="{Binding AlsoListeningTitle}"
+                TextTrimming="CharacterEllipsis"
+                VerticalAlignment="Center" />
+            </StackPanel>
+
+            <Panel>
+              <ItemsControl
+                ItemsSource="{Binding AlsoListeningItems}"
+                Margin="18,0,18,0">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <UniformGrid Columns="3" />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="models:TrackRow">
+                    <Button
+                      Classes="track also-item"
+                      Classes.current="{Binding IsCurrent}"
+                      Command="{Binding $parent[UserControl].((pvm:HomePageViewModel)DataContext).PlayAlsoListeningCommand}"
+                      CommandParameter="{Binding}"
+                      ContextRequested="OnAlsoListeningContextRequested"
+                      Margin="0,0,6,4"
+                      Padding="8,6"
+                      ToolTip.Tip="{Binding Title}">
+                      <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                        <Border
+                          Background="{DynamicResource SurfaceMutedBrush}"
+                          ClipToBounds="True"
+                          CornerRadius="8"
+                          Height="46"
+                          Width="46">
+                          <Panel>
+                            <ui:Icon
+                              Foreground="{DynamicResource ForegroundTertiaryBrush}"
+                              Height="18"
+                              HorizontalAlignment="Center"
+                              Source="{x:Static ui:IzumiIcon.Music}"
+                              VerticalAlignment="Center"
+                              Width="18" />
+                            <Image
+                              IsVisible="{Binding HasCover}"
+                              Source="{Binding Cover}"
+                              Stretch="UniformToFill" />
+                            <Border Background="#66000000" Classes="also-play-mask">
+                              <ui:Icon
+                                Foreground="#FFFFFFFF"
+                                Height="16"
+                                HorizontalAlignment="Center"
+                                Source="{x:Static ui:IzumiIcon.PlaySolid}"
+                                VerticalAlignment="Center"
+                                Width="16" />
+                            </Border>
+
+                          </Panel>
+                        </Border>
+                        <StackPanel
+                          Grid.Column="1"
+                          Spacing="3"
+                          VerticalAlignment="Center">
+                          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                            <TextBlock
+                              Classes.primary="{Binding IsCurrent}"
+                              FontSize="13"
+                              FontWeight="SemiBold"
+                              Foreground="{DynamicResource ForegroundBrush}"
+                              Text="{Binding Title}"
+                              TextTrimming="CharacterEllipsis"
+                              VerticalAlignment="Center" />
+                            <Border
+                              Background="{DynamicResource PrimarySubtleBrush}"
+                              CornerRadius="3"
+                              Grid.Column="1"
+                              Padding="4,1"
+                              VerticalAlignment="Center">
+                              <Border.IsVisible>
+                                <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                  <Binding Path="NeedsVip"></Binding>
+                                  <Binding Path="!IsCurrent"></Binding>
+                                </MultiBinding>
+                              </Border.IsVisible>
+                              <TextBlock
+                                FontSize="9"
+                                Foreground="{DynamicResource PrimaryBrush}"
+                                Text="VIP" />
+                            </Border>
+                          </Grid>
+                          <TextBlock
+                            FontSize="11.5"
+                            Foreground="{DynamicResource ForegroundTertiaryBrush}"
+                            Text="{Binding Artist}"
+                            TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+
+                        <ctl:NowPlayingBars
+                          Grid.ColumnSpan="2"
+                          Margin="0 0 8 0"
+                          IsVisible="{Binding IsCurrent}" HorizontalAlignment="Right" VerticalAlignment="Center">
+                        </ctl:NowPlayingBars>
+                      </Grid>
+                    </Button>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+
+              <!--  左右翻页键: 只在悬停到这块推荐区域上时显示, 首页 / 末页各自置灰  -->
+              <Button
+                Classes="mini page-arrow"
+                Command="{Binding PreviousAlsoListeningPageCommand}"
+                HorizontalAlignment="Left"
+                Padding="0"
+                ToolTip.Tip="上一页"
+                CornerRadius="99"
+                IsVisible="{Binding CanAlsoListeningPrev}"
+                VerticalAlignment="Center">
+                <Border
+                  Background="{DynamicResource SurfaceBrush}"
+                  BorderBrush="{DynamicResource BorderBrush}"
+                  BorderThickness="1"
+                  CornerRadius="16"
+                  Height="32"
+                  Width="32">
+                  <ui:Icon
+                    Foreground="{DynamicResource ForegroundBrush}"
+                    Height="14"
+                    HorizontalAlignment="Center"
+                    Source="{x:Static ui:IzumiIcon.ChevronLeft}"
+                    VerticalAlignment="Center"
+                    Width="14" />
+                </Border>
+              </Button>
+              <Button
+                Classes="mini page-arrow"
+                Command="{Binding NextAlsoListeningPageCommand}"
+                HorizontalAlignment="Right"
+                Padding="0"
+                ToolTip.Tip="下一页"
+                CornerRadius="99"
+                IsVisible="{Binding CanAlsoListeningNext}"
+                VerticalAlignment="Center">
+                <Border
+                  Background="{DynamicResource SurfaceBrush}"
+                  BorderBrush="{DynamicResource BorderBrush}"
+                  BorderThickness="1"
+                  CornerRadius="16"
+                  Height="32"
+                  Width="32">
+                  <ui:Icon
+                    Foreground="{DynamicResource ForegroundBrush}"
+                    Height="14"
+                    HorizontalAlignment="Center"
+                    Source="{x:Static ui:IzumiIcon.ChevronRight}"
+                    VerticalAlignment="Center"
+                    Width="14" />
+                </Border>
+              </Button>
+            </Panel>
+          </StackPanel>
         </Border>
 
         <!--  ============ 今日为你推荐（推荐流里的歌单） ============  -->
@@ -496,8 +703,8 @@
     </ui:SmoothScrollViewer>
 
     <!--
-      加载中由外壳那层遮罩统一盖住整页，这里只留空状态文案；
-      以前右上角那颗小胶囊会把已经看到的内容露在底下，和「加载完才显示内容」的约定冲突。
+    加载中由外壳那层遮罩统一盖住整页，这里只留空状态文案；
+    以前右上角那颗小胶囊会把已经看到的内容露在底下，和「加载完才显示内容」的约定冲突。
     -->
     <TextBlock
       Classes="hint"
@@ -510,3 +717,4 @@
       VerticalAlignment="Center" />
   </Panel>
 </UserControl>
+

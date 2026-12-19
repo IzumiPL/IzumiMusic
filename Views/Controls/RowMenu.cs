@@ -1,11 +1,16 @@
 using System;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input.Platform;
 using Avalonia.Layout;
 using Avalonia.Media;
 using IzumiUI.Controls;
 using IzumiUI.Styling;
+using Lunote.Messaging;
+using Lunote.Models;
+using Lunote.Services;
 
 namespace Lunote.Views.Controls;
 
@@ -80,6 +85,59 @@ internal static class RowMenu
         Header = Header(text),
         IsEnabled = false,
     };
+
+    /// <summary>
+    /// 「添加到」子菜单：一级只露一行，歌单全在二级。
+    ///
+    /// 没登录 / 一张歌单都没有时也留着这个入口，里面放一条灰的说明——
+    /// 直接不出现的话，看起来就像这个软件没有「加进歌单」这个功能。
+    /// 曲目表和首页「也在听」共用这一份，免得两处的子菜单长得不一样。
+    /// </summary>
+    public static MenuItem BuildAddToSubmenu(IReadOnlyList<TrackMenuCommand> targets, TrackRow row)
+    {
+        var parent = new MenuItem { Header = Header("添加到") };
+
+        foreach (var target in targets)
+        {
+            var captured = target;
+            parent.Items.Add(Item(captured.Header, () =>
+            {
+                AppMessage.Send(new TrackMenuInvokedMessage(captured.Action, row, captured.Playlist));
+                return Task.CompletedTask;
+            }));
+        }
+
+        if (parent.Items.Count == 0)
+            parent.Items.Add(Disabled("登录后可加到歌单"));
+
+        return parent;
+    }
+
+    /// <summary>
+    /// 把文字写进系统剪贴板。
+    ///
+    /// 剪贴板挂在 TopLevel 上，ViewModel 碰不到窗口，所以「复制歌名」这类动作
+    /// 由点击菜单的 View 自己完成，不转成消息回给外壳。
+    /// </summary>
+    public static async Task CopyTextAsync(Visual anchor, string text, string what)
+    {
+        var clipboard = TopLevel.GetTopLevel(anchor)?.Clipboard;
+        if (clipboard is null)
+        {
+            InfoBarService.Warn("剪贴板不可用");
+            return;
+        }
+
+        try
+        {
+            await clipboard.SetTextAsync(text);
+            InfoBarService.Success($"已复制{what}");
+        }
+        catch (Exception ex)
+        {
+            InfoBarService.Error($"复制失败：{ex.Message}");
+        }
+    }
 
     /// <summary>限宽表头。文字比上限长时补一个 ToolTip, 免得内容被省略号吃掉。</summary>
     public static TextBlock Header(string text)

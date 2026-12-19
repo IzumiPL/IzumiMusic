@@ -16,6 +16,23 @@ public sealed record ToplistEntry(int Id, string Name, string Caption)
     public override string ToString() => Name;
 }
 
+/// <summary>
+/// 排行榜目录里的一张榜。卡片要显示的两种封面（小方图 / 海报大图）、播放量、
+/// 更新日期和前三首都由 GetAll 接口一次带回，不用每张榜再单独打请求。
+/// </summary>
+public sealed record ToplistInfo(
+    int Id, string Name, string Group, string ThumbUrl, string PosterUrl,
+    long ListenCount, string UpdateDate, IReadOnlyList<ToplistPreviewSong> TopSongs)
+{
+    public ToplistEntry Entry => new(Id, Name, Group);
+}
+
+/// <summary>排行榜目录的一个分组：巅峰榜 / 地区榜 / 特色榜 / 全球榜。</summary>
+public sealed record ToplistDirectoryGroup(string Name, IReadOnlyList<ToplistInfo> Toplists);
+
+/// <summary>榜单卡片上展示的一首预览歌。</summary>
+public sealed record ToplistPreviewSong(string Title, string Artist);
+
 /// <summary>我的歌单里的一项。<paramref name="DirId"/> 只在删除歌单时用得上。</summary>
 public sealed record PlaylistBrief(
     long DissId, string Name, int SongCount, string CoverUrl, bool IsFavorite, long DirId = 0)
@@ -79,18 +96,92 @@ public sealed partial class QQMusicClient
     public static async Task<IReadOnlyList<Track>> GetToplistSongsAsync(
         int topid, int limit = 60, int begin = 0, CancellationToken ct = default)
     {
-        var url = "https://c.y.qq.com/v8/fcg-bin/fcg_v8_toplist_cp.fcg"
-                  + $"?topid={topid}&format=json&page=detail&type=top"
-                  + $"&song_begin={Math.Max(0, begin)}&song_num={Math.Clamp(limit, 1, 300)}"
-                  + "&platform=yqq.json&needNewCode=0";
-
-        var root = await GetJsonAsync(url, Account?.Cookie, ct);
+        var root = await GetJsonAsync(ToplistUrl(topid, limit, begin), Account?.Cookie, ct);
         if (root is null || !root.Value.TryGetProperty("songlist", out var list)
             || list.ValueKind != JsonValueKind.Array)
             return [];
 
         return ToTracks(list);
     }
+
+    /// <summary>
+    /// 全部榜单目录（分组）：一次带回每张榜的两种封面、播放量、更新日期与前三首。
+    ///
+    /// 走 musicu 的 <c>musicToplist.ToplistInfoServer/GetAll</c>——老目录接口
+    /// <c>fcg_v8_toplist_opt.fcg</c> 已经回空包，这个模块还在正常返回四组榜。
+    /// <c>frontPicUrl</c> 是 300 的小方图（顶部精选卡），<c>headPicUrl</c> 是 500 的
+    /// 大海报（「全部榜单」卡片），两者都存下来按位置取用。
+    /// </summary>
+    public static async Task<IReadOnlyList<ToplistDirectoryGroup>> GetToplistDirectoryAsync(
+        CancellationToken ct = default)
+    {
+        var data = await RpcAsync("musicToplist.ToplistInfoServer", "GetAll", new JsonObject(), ct: ct);
+        if (!data.TryGetProperty("group", out var groups) || groups.ValueKind != JsonValueKind.Array)
+            return [];
+
+        var result = new List<ToplistDirectoryGroup>();
+        foreach (var group in groups.EnumerateArray())
+        {
+            if (group.ValueKind != JsonValueKind.Object)
+                continue;
+
+            var groupName = Text(group, "groupName") ?? "";
+            var list = new List<ToplistInfo>();
+            if (group.TryGetProperty("toplist", out var items) && items.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var item in items.EnumerateArray())
+                {
+                    if (item.ValueKind != JsonValueKind.Object)
+                        continue;
+
+                    var id = (int)Number(item, "topId");
+                    var title = Text(item, "title") ?? "";
+                    if (id == 0 || title.Length == 0)
+                        continue;
+
+                    var thumb = Https(Text(item, "frontPicUrl") ?? "");
+                    var poster = Https(Text(item, "headPicUrl") ?? "");
+                    if (thumb.Length == 0)
+                        thumb = poster;
+                    if (poster.Length == 0)
+                        poster = thumb;
+
+                    var songs = new List<ToplistPreviewSong>(3);
+                    if (item.TryGetProperty("song", out var arr) && arr.ValueKind == JsonValueKind.Array)
+                    {
+                        foreach (var song in arr.EnumerateArray())
+                        {
+                            if (song.ValueKind != JsonValueKind.Object)
+                                continue;
+                            var songTitle = Text(song, "title") ?? "";
+                            if (songTitle.Length == 0)
+                                continue;
+                            songs.Add(new ToplistPreviewSong(songTitle, Text(song, "singerName") ?? ""));
+                            if (songs.Count == 3)
+                                break;
+                        }
+                    }
+
+                    list.Add(new ToplistInfo(
+                        id, title, groupName, thumb, poster,
+                        Number(item, "listenNum"),
+                        Text(item, "updateTime") ?? "",
+                        songs));
+                }
+            }
+
+            if (list.Count > 0)
+                result.Add(new ToplistDirectoryGroup(groupName, list));
+        }
+        return result;
+    }
+
+    /// <summary>老 CGI 榜单接口地址；曲目分页和卡片概览共用。</summary>
+    private static string ToplistUrl(int topid, int limit, int begin) =>
+        "https://c.y.qq.com/v8/fcg-bin/fcg_v8_toplist_cp.fcg"
+        + $"?topid={topid}&format=json&page=detail&type=top"
+        + $"&song_begin={Math.Max(0, begin)}&song_num={Math.Clamp(limit, 1, 300)}"
+        + "&platform=yqq.json&needNewCode=0";
 
     /// <summary>
     /// 我的歌单（含「我喜欢」）。需要登录，匿名没有 uin 可查。

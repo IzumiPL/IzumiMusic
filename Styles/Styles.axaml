@@ -46,6 +46,36 @@
     <Setter Property="Cursor" Value="Hand" />
   </Style>
 
+  <Style Selector="ui|ToolButton.put-away">
+    <Setter Property="Background" Value="Transparent"></Setter>
+    <Setter Property="Cursor" Value="Hand"></Setter>
+    <Setter Property="MinHeight" Value="36"></Setter>
+    <Setter Property="Height" Value="36"></Setter>
+    <Setter Property="BorderBrush" Value="Transparent"></Setter>
+    <Setter Property="Width" Value="36"></Setter>
+    <Setter Property="CornerRadius" Value="99"></Setter>
+
+    <Style Selector="^:pointerover">
+      <Style Selector="^ /template/ Border#PART_Border">
+        <Setter Property="Background" Value="{DynamicResource SubtleBackgroundBrush}"></Setter>
+      </Style>
+
+      <Style Selector="^ /template/ ui|Icon#PART_Icon">
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryBrush}"></Setter>
+      </Style>
+    </Style>
+
+    <Style Selector="^:pressed">
+      <Style Selector="^ /template/ Border#PART_Border">
+        <Setter Property="Background" Value="{DynamicResource SubtleBackgroundBrush}"></Setter>
+      </Style>
+
+      <Style Selector="^ /template/ ui|Icon#PART_Icon">
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryBrush}"></Setter>
+      </Style>
+    </Style>
+  </Style>
+
   <!--
     开着的时候图标换成强调色。改的是 ToolButton 自己的 Foreground，
     模板里的图标绑的就是它——直接给模板里的 Icon 写 Setter 会被 TemplateBinding 盖住。
@@ -55,10 +85,11 @@
   </Style>
 
   <!--  开关类按钮（随机 / 循环）的「开着」底色。  -->
-  <Style Selector="ui|ToolButton.toggle-active /template/ Border#PART_Border">
+  <Style Selector="Button.toggle-active-icon /template/ Border#PART_Border">
     <Setter Property="Background" Value="{DynamicResource PrimarySubtleBrush}" />
   </Style>
-  <Style Selector="ui|ToolButton.toggle-active">
+  <Style Selector="Button.toggle-active,
+  Button.toggle-active-icon">
     <Setter Property="Foreground" Value="{DynamicResource PrimaryBrush}" />
   </Style>
 
@@ -84,7 +115,8 @@
     <Setter Property="Background" Value="{DynamicResource PrimaryPressedBrush}" />
   </Style>
 
-  <Style Selector="Button.no-hp:pointerover /template/ ContentPresenter#PART_ContentPresenter,      Button.no-hp:pressed /template/ ContentPresenter#PART_ContentPresenter">
+  <Style
+    Selector="Button.no-hp:pointerover /template/ ContentPresenter#PART_ContentPresenter,      Button.no-hp:pressed /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="#FFFFFF" />
   </Style>
 
@@ -183,7 +215,6 @@
   <!--  胶囊按钮：歌单抬头上的「随机播放」这类次要动作。  -->
   <Style Selector="Button.pill">
     <Setter Property="BorderThickness" Value="0" />
-    <Setter Property="CornerRadius" Value="16" />
     <Setter Property="Padding" Value="16,6" />
     <Setter Property="FontSize" Value="12" />
     <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}" />
@@ -191,7 +222,7 @@
   </Style>
   <Style Selector="Button.pill /template/ ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource SurfaceMutedBrush}" />
-    <Setter Property="CornerRadius" Value="16" />
+    <Setter Property="CornerRadius" Value="99" />
   </Style>
   <Style Selector="Button.pill:pointerover /template/ ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource SelectBrush}" />
@@ -445,6 +476,16 @@
     <Setter Property="FontSize" Value="{DynamicResource CurrentLyricsFontSize}" />
     <Setter Property="FontWeight" Value="Bold" />
     <Setter Property="Foreground" Value="#FFFFFFFF" />
+  </Style>
+
+  <!--  译文行: 比原文小一号, 更淡; 当前句的译文稍微提亮, 但仍弱于原文.  -->
+  <Style Selector="TextBlock.lyricTranslation">
+    <Setter Property="FontSize" Value="{DynamicResource LyricsTranslationFontSize}" />
+    <Setter Property="Foreground" Value="#66FFFFFF" />
+    <Setter Property="TextWrapping" Value="NoWrap" />
+  </Style>
+  <Style Selector="TextBlock.lyricTranslation.current">
+    <Setter Property="Foreground" Value="#CCFFFFFF" />
   </Style>
 
   <!--  设置页 / 页面里成块的分组标题。  -->

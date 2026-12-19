@@ -117,6 +117,29 @@ public partial class MainWindow : IzumiWindow
     /// </summary>
     internal PlayIslandWindow Island => _playIslandWindow ??= new PlayIslandWindow { DataContext = DataContext };
 
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+
+        if (change.Property == WindowStateProperty)
+        {
+            if (WindowState == WindowState.FullScreen || WindowState == WindowState.Maximized)
+            {
+                NavSidebar.CornerRadius = new CornerRadius(0);
+                PlayerBar.CornerRadius = new CornerRadius(0);
+                LyricsOverlay.CornerRadius = new CornerRadius(0);
+                QueueDrawer.CornerRadius = new CornerRadius(0);
+            }
+            else
+            {
+                NavSidebar.CornerRadius = new CornerRadius(8, 0, 0, 0);
+                PlayerBar.CornerRadius = new CornerRadius(0, 0, 8, 8);
+                LyricsOverlay.CornerRadius = new CornerRadius(8);
+                QueueDrawer.CornerRadius = new CornerRadius(0, 8, 0, 0);
+            }
+        }
+    }
+
     // ---------------------------------------------------------------- 消息
 
     /// <summary>

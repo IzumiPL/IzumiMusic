@@ -7,47 +7,291 @@
              x:Class="Lunote.Views.Pages.ToplistPage"
              x:DataType="pvm:ToplistPageViewModel">
 
-    <!--
-        排行榜页：一排榜单胶囊 + 列表。
-        胶囊放在一条横向滚动条里而不是 WrapPanel：榜有九个，换行会把列表往下顶一行，
-        横向滚动既能一眼看全，也不会跳高度。
-    -->
-    <Grid RowDefinitions="Auto,Auto,*">
+  <!--
+    排行榜页：和 QQ 音乐一样的布局.
+    顶部一排四张横向精选卡（巅峰榜：飙升 / 热歌 / 新歌 / 流行指数），
+    下面是「全部榜单」方形海报墙（内容宽度自适应换行，默认 8 列）.
+    每张榜从接口带两张封面：frontPicUrl 给小方图，headPicUrl 给海报.
+    悬停到卡片上，封面正中间浮出强调色圆形播放键；点卡片显示那张榜的曲目表.
+    列表上方那颗「全部榜单」退回卡片墙——榜单页在侧栏里始终是同一个页面，不走外壳返回栈.
+  -->
+  <UserControl.Resources>
 
-        <ctl:PageHeader Grid.Row="0" />
-
+    <!--  顶部精选卡：左小封面 + 右榜名/日期 + 前三首  -->
+    <DataTemplate x:Key="FeaturedCardTemplate" x:DataType="models:ToplistRow">
+      <Button
+        Classes="chart-card featured-card"
+        Command="{Binding $parent[UserControl].((pvm:ToplistPageViewModel)DataContext).OpenToplistCommand}"
+        CommandParameter="{Binding}"
+        Margin="0,0,10,0"
+        ToolTip.Tip="{Binding Name}">
         <Border
-            Classes="card"
-            Grid.Row="1"
-            Margin="0,0,0,12"
-            Padding="10,6">
-            <ScrollViewer
-                HorizontalScrollBarVisibility="Auto"
-                VerticalScrollBarVisibility="Disabled">
-                <ItemsControl ItemsSource="{Binding Toplists}">
-                    <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate>
-                            <StackPanel Orientation="Horizontal" Spacing="6" />
-                        </ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="models:ToplistRow">
-                            <Button
-                                Classes="chip"
-                                Classes.active="{Binding IsSelected}"
-                                Command="{Binding $parent[UserControl].((pvm:ToplistPageViewModel)DataContext).SelectToplistCommand}"
-                                CommandParameter="{Binding}"
-                                ToolTip.Tip="{Binding Caption}">
-                                <TextBlock
-                                    FontSize="12"
-                                    Text="{Binding Name}" />
-                            </Button>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-            </ScrollViewer>
-        </Border>
+          Classes="featured-surface"
+          ClipToBounds="True"
+          CornerRadius="10">
+          <Grid ColumnDefinitions="Auto,*" Height="100">
+            <Border
+              Background="{DynamicResource SurfaceMutedBrush}"
+              ClipToBounds="True"
+              CornerRadius="8"
+              Height="80"
+              Margin="10"
+              VerticalAlignment="Center"
+              Width="80">
+              <Panel>
+                <ui:Icon
+                  Foreground="{DynamicResource ForegroundTertiaryBrush}"
+                  Height="22"
+                  HorizontalAlignment="Center"
+                  Source="{x:Static ui:IzumiIcon.Album}"
+                  VerticalAlignment="Center"
+                  Width="22" />
+                <Image
+                  IsVisible="{Binding HasThumb}"
+                  Source="{Binding Thumb}"
+                  Stretch="UniformToFill" />
+                <Panel Classes="card-mask">
+                  <Border Background="#40000000" />
+                  <ui:Icon
+                    Foreground="{DynamicResource ForegroundOnBrush}"
+                    Height="10"
+                    HorizontalAlignment="Center"
+                    Source="{x:Static ui:IzumiIcon.PlaySolid}"
+                    VerticalAlignment="Center"
+                    Width="10" />
+                </Panel>
+              </Panel>
+            </Border>
 
-        <ctl:TrackList Grid.Row="2" Margin="0,0,0,10" />
+            <StackPanel
+              Grid.Column="1"
+              Margin="0,9,10,8"
+              Spacing="3"
+              VerticalAlignment="Center">
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="5">
+                <TextBlock
+                  FontSize="13"
+                  FontWeight="SemiBold"
+                  Foreground="{DynamicResource ForegroundBrush}"
+                  Text="{Binding Name}"
+                  TextTrimming="CharacterEllipsis" />
+                <TextBlock
+                  Grid.Column="1"
+                  Margin="0,0,0,1"
+                  FontSize="9.5"
+                  Foreground="{DynamicResource ForegroundTertiaryBrush}"
+                  Text="{Binding DateText}"
+                  VerticalAlignment="Bottom" />
+              </Grid>
+              <ItemsControl ItemsSource="{Binding TopTracks}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="models:ToplistPreviewItem">
+                    <Grid
+                      ColumnDefinitions="12,*"
+                      Margin="0,1,0,0"
+                      ToolTip.Tip="{Binding Text}">
+                      <TextBlock
+                        FontSize="10"
+                        Foreground="{DynamicResource ForegroundTertiaryBrush}"
+                        Text="{Binding RankText}"
+                        VerticalAlignment="Center" />
+                      <TextBlock
+                        Grid.Column="1"
+                        FontSize="10.5"
+                        Foreground="{DynamicResource ForegroundSecondaryBrush}"
+                        Text="{Binding Text}"
+                        TextTrimming="CharacterEllipsis"
+                        VerticalAlignment="Center" />
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Grid>
+        </Border>
+      </Button>
+    </DataTemplate>
+
+    <!--  全部榜单海报卡：方图 + 右上播放量 + 下方榜名/日期  -->
+    <DataTemplate x:Key="PosterCardTemplate" x:DataType="models:ToplistRow">
+      <Button
+        Classes="chart-card poster-card"
+        Command="{Binding $parent[UserControl].((pvm:ToplistPageViewModel)DataContext).OpenToplistCommand}"
+        CommandParameter="{Binding}"
+        ToolTip.Tip="{Binding Name}">
+        <StackPanel Spacing="6">
+          <Border
+            Background="{DynamicResource SurfaceMutedBrush}"
+            ClipToBounds="True"
+            CornerRadius="10">
+            <Panel>
+              <ui:Icon
+                Foreground="{DynamicResource ForegroundTertiaryBrush}"
+                Height="28"
+                HorizontalAlignment="Center"
+                Source="{x:Static ui:IzumiIcon.Album}"
+                VerticalAlignment="Center"
+                Width="28" />
+              <Image
+                IsVisible="{Binding HasPoster}"
+                Source="{Binding Poster}"
+                Stretch="UniformToFill" />
+
+              <!--  右上角播放量胶囊  -->
+              <Border
+                Background="#99000000"
+                CornerRadius="9"
+                HorizontalAlignment="Right"
+                IsVisible="{Binding HasListenCount}"
+                Margin="6"
+                Padding="5,2"
+                VerticalAlignment="Top">
+                <StackPanel Orientation="Horizontal" Spacing="3">
+                  <PathIcon
+                    Data="{x:Static ui:IzumiIcon.Headphone}"
+                    Foreground="#FFFFFF"
+                    Height="9"
+                    VerticalAlignment="Center"
+                    Width="9" />
+                  <TextBlock
+                    FontSize="9.5"
+                    Foreground="#FFFFFF"
+                    Text="{Binding PlayCountText}"
+                    VerticalAlignment="Center" />
+                </StackPanel>
+              </Border>
+
+              <!--  悬停：封面正中浮出圆形播放键  -->
+              <Panel Classes="card-mask">
+                <Border Background="#40000000" />
+                <ui:Icon
+                  Foreground="{DynamicResource ForegroundOnBrush}"
+                  Height="14"
+                  HorizontalAlignment="Center"
+                  Source="{x:Static ui:IzumiIcon.PlaySolid}"
+                  VerticalAlignment="Center"
+                  Width="14" />
+              </Panel>
+            </Panel>
+          </Border>
+
+          <StackPanel Spacing="2">
+            <TextBlock
+              FontSize="11.5"
+              Foreground="{DynamicResource ForegroundBrush}"
+              Text="{Binding Name}"
+              TextTrimming="CharacterEllipsis" />
+            <TextBlock
+              FontSize="9.5"
+              Foreground="{DynamicResource ForegroundTertiaryBrush}"
+              Text="{Binding DateText}" />
+          </StackPanel>
+        </StackPanel>
+      </Button>
+    </DataTemplate>
+  </UserControl.Resources>
+
+  <UserControl.Styles>
+    <Style Selector="Button.chart-card">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="VerticalContentAlignment" Value="Stretch" />
+    </Style>
+    <Style Selector="Button.chart-card /template/ ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Padding" Value="0" />
+    </Style>
+    <Style Selector="Button.featured-card">
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+    </Style>
+    <Style Selector="Button.poster-card">
+      <Setter Property="HorizontalAlignment" Value="Left" />
+      <Setter Property="VerticalContentAlignment" Value="Top" />
+      <Setter Property="Width" Value="128" />
+    </Style>
+    <Style Selector="Button.chart-card Border.featured-surface">
+      <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource BorderSubtleBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style Selector="Button.chart-card:pointerover Border.featured-surface">
+      <Setter Property="Background" Value="{DynamicResource SelectBrush}" />
+    </Style>
+    <Style Selector="Panel.card-mask">
+      <Setter Property="Opacity" Value="0" />
+      <Setter Property="Transitions">
+        <Transitions>
+          <DoubleTransition Duration="0:0:0.12" Property="Opacity" />
+        </Transitions>
+      </Setter>
+    </Style>
+    <Style Selector="Button.chart-card:pointerover Panel.card-mask">
+      <Setter Property="Opacity" Value="1" />
+    </Style>
+  </UserControl.Styles>
+
+  <Grid RowDefinitions="Auto,*">
+
+    <ctl:PageHeader Grid.Row="0" />
+
+    <!--  ============ 卡片墙：顶部精选 + 全部榜单 ============  -->
+    <ui:SmoothScrollViewer
+      Grid.Row="1"
+      HorizontalScrollBarVisibility="Disabled"
+      IsVisible="{Binding IsCardsVisible}"
+      VerticalScrollBarVisibility="Auto">
+      <StackPanel Margin="0,0,4,10" Spacing="20">
+
+        <ItemsControl ItemTemplate="{StaticResource FeaturedCardTemplate}" ItemsSource="{Binding FeaturedToplists}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <UniformGrid Columns="4" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+        </ItemsControl>
+
+        <StackPanel Spacing="10">
+          <TextBlock
+            Margin="2,0,0,0"
+            FontSize="17"
+            FontWeight="Bold"
+            Foreground="{DynamicResource ForegroundBrush}"
+            Text="全部榜单" />
+          <ItemsControl ItemTemplate="{StaticResource PosterCardTemplate}" ItemsSource="{Binding AllToplists}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <WrapPanel Orientation="Horizontal" ItemSpacing="16" LineSpacing="16" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+          </ItemsControl>
+        </StackPanel>
+      </StackPanel>
+    </ui:SmoothScrollViewer>
+
+    <!--  ============ 某张榜的曲目表 ============  -->
+    <Grid
+      Grid.Row="1"
+      IsVisible="{Binding IsListVisible}"
+      RowDefinitions="Auto,*">
+
+      <ui:PushButton
+        Classes="transparent"
+        Command="{Binding BackToCardsCommand}"
+        HorizontalAlignment="Left"
+        Margin="0,0,0,12"
+        Padding="12,7"
+        IconWidth="12"
+        IconHeight="12"
+        Content="全部榜单"
+        IconSource="{x:Static ui:IzumiIcon.ChevronLeft}"
+        ToolTip.Tip="返回全部榜单">
+      </ui:PushButton>
+
+      <ctl:TrackList Grid.Row="1" Margin="0,0,0,10" />
     </Grid>
+  </Grid>
 </UserControl>
+

@@ -76,6 +76,7 @@ public partial class DesktopLyricsWindow : Window
     protected override void OnLoaded(RoutedEventArgs e)
     {
         base.OnLoaded(e);
+        WindowExtensions.SetSkipTaskbar(this, true);
         UpdateDesktopLyricsPosition();
     }
 

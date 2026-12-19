@@ -416,6 +416,7 @@
       DrawerWidth="360"
       Grid.Column="1"
       Grid.Row="0"
+      CornerRadius="0 0 8 0"
       IsLightDismissEnabled="True"
       IsOpen="{Binding IsQueueOpen}"
       Mode="Overlay"

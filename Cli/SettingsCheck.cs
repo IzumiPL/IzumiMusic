@@ -75,6 +75,7 @@ public static class SettingsCheck
                 app.Resources["LyricsHorizontalAlignment"] = originalAlign;
                 app.Resources["LyricsFontSize"] = originalFontSize;
                 app.Resources["CurrentLyricsFontSize"] = originalFontSize + 4.5;
+                app.Resources["LyricsTranslationFontSize"] = Math.Max(10, originalFontSize * 0.75);
             });
 
             try

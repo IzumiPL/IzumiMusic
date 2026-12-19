@@ -130,6 +130,8 @@ public partial class App : Application
                 AttachHomeCheck(window, vm);
             else if (Program.LyricsPositionCheckMode)
                 AttachLyricsPositionCheck(window, vm);
+            else if (Program.LyricTranslationCheckMode)
+                AttachLyricTranslationCheck(window, vm);
             else if (Program.QueueCheckMode)
                 AttachQueueCheck(window, vm);
             else if (Program.SkipCheckMode)
@@ -694,6 +696,34 @@ public partial class App : Application
             catch (Exception ex)
             {
                 Console.WriteLine($"桌面歌词位置检查异常：{ex}");
+                Environment.Exit(4);
+            }
+        };
+    }
+
+    /// <summary>--lyriccheck 模式: 离线验证译文歌词解析, 开关联动与桌面第二行规则.</summary>
+    private static void AttachLyricTranslationCheck(MainWindow window, MainViewModel vm)
+    {
+        _ = Task.Run(async () =>
+        {
+            await Task.Delay(TimeSpan.FromSeconds(30));
+            Console.WriteLine("译文歌词检查超时，强制退出。");
+            Environment.Exit(3);
+        });
+
+        window.Opened += async (_, _) =>
+        {
+            try
+            {
+                await Task.Delay(600);
+                var code = await Cli.LyricTranslationCheck.RunAsync(vm);
+                vm.Dispose();
+                Console.Out.Flush();
+                Environment.Exit(code);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"译文歌词检查异常：{ex}");
                 Environment.Exit(4);
             }
         };

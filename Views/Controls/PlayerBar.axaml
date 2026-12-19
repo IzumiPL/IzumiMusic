@@ -191,6 +191,29 @@ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
                 Width="12" />
               </MenuItem.Icon>
             </MenuItem>
+            <!--  剪贴板挂在窗口上, 点击由 code-behind 取共享的当前曲目再写, 不走 ViewModel  -->
+            <MenuItem
+            Click="OnCopyArtistClicked"
+            Header="复制歌手"
+            IsEnabled="{Binding HasCurrentTrack}">
+              <MenuItem.Icon>
+                <PathIcon
+                Data="{x:Static ui:IzumiIcon.Copy}"
+                Height="12"
+                Width="12" />
+              </MenuItem.Icon>
+            </MenuItem>
+            <MenuItem
+            Click="OnCopyTitleAndArtistClicked"
+            Header="复制歌名和歌手"
+            IsEnabled="{Binding HasCurrentTrack}">
+              <MenuItem.Icon>
+                <PathIcon
+                Data="{x:Static ui:IzumiIcon.Copy}"
+                Height="12"
+                Width="12" />
+              </MenuItem.Icon>
+            </MenuItem>
             <MenuItem Header="下载" IsEnabled="False">
               <MenuItem.Icon>
                 <PathIcon
@@ -251,7 +274,7 @@ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
         <Button
         BorderBrush="Transparent"
         Classes="mini"
-        Classes.toggle-active="{Binding IsShuffleOn}"
+        Classes.toggle-active-icon="{Binding IsShuffleOn}"
         Command="{Binding ToggleShuffleCommand}"
         ToolTip.Tip="随机播放">
           <PathIcon
@@ -263,7 +286,7 @@ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
         <ui:ToolButton
         Classes="transparent icon"
         Command="{Binding PrevTrackCommand}"
-        Content="{x:Static ui:IzumiIcon.SkipStartFill}"
+        Content="{x:Static ui:IzumiIcon.RewindFill}"
         Foreground="{DynamicResource ForegroundBrush}"
         IconHeight="14"
         IconWidth="14"
@@ -293,7 +316,7 @@ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
         <ui:ToolButton
         Classes="transparent icon"
         Command="{Binding NextTrackCommand}"
-        Content="{x:Static ui:IzumiIcon.SkipEndFill}"
+        Content="{x:Static ui:IzumiIcon.FastForwardFill}"
         Foreground="{DynamicResource ForegroundBrush}"
         IconHeight="14"
         IconWidth="14"
@@ -304,7 +327,7 @@ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
         Background="{DynamicResource TransparentBackgroundBrush}"
         BorderBrush="Transparent"
         Classes="mini"
-        Classes.toggle-active="{Binding IsRepeatOn}"
+        Classes.toggle-active-icon="{Binding IsRepeatOn}"
         Command="{Binding CycleRepeatCommand}"
         ToolTip.Tip="{Binding RepeatTip}">
           <Panel>
@@ -345,6 +368,7 @@ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
         VerticalAlignment="Center"
         Width="38" />
         <ctl:SeekBar
+        Cursor="Hand"
         FillBrush="{DynamicResource PrimaryBrush}"
         Grid.Column="1"
         Height="14"
@@ -399,6 +423,29 @@ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
       Width="26" />
 
       <!--
+      译文开关: 非中文歌曲是否显示中文译文. 和桌面歌词开关并排, 开着时保留强调色.
+      -->
+      <Button
+      Background="{DynamicResource TransparentBackgroundBrush}"
+      BorderBrush="Transparent"
+      Classes="mini"
+      Classes.toggle-active="{Binding ShowLyricTranslation}"
+      Command="{Binding ToggleLyricTranslationCommand}"
+      Content="译"
+      FontWeight="Bold"
+      Name="TransparentButton"
+      IsVisible="False"
+      Foreground="{DynamicResource ForegroundSecondaryBrush}"
+      Margin="6,0,0,0"
+      ToolTip.Tip="显示 / 隐藏歌词译文">
+        <Button.Styles>
+          <Style Selector="ToolTip">
+            <Setter Property="FontWeight" Value="Normal"></Setter>
+          </Style>
+        </Button.Styles>
+      </Button>
+
+      <!--
       桌面歌词开关。位置照 QQ 音乐：在播放列表按钮左边。
       开着的时候图标保留强调色，一眼能看出它现在是开着的。
       -->
@@ -412,7 +459,7 @@ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
       FontWeight="Bold"
       PointerPressed="OnUnlockDesktopLyrics"
       Foreground="{DynamicResource ForegroundSecondaryBrush}"
-      Margin="6,0,0,0"
+      Margin="0"
       ToolTip.Tip="桌面歌词(Ctrl+Shift+Alt+L) [右键解锁桌面歌词]">
         <Button.Styles>
           <Style Selector="ToolTip">

@@ -36,6 +36,7 @@ public enum TrackMenuAction
     CopyTitleAndArtist,
     ViewArtist,
     ViewAlbum,
+    PlayNext,
     AddToQueue,
     AddToPlaylist,
     RemoveFromPlaylist,
@@ -76,6 +77,12 @@ public sealed record ToplistSelectRequestMessage(int TopId);
 
 /// <summary>请求歌单页打开一张推荐歌单（首页「今日为你推荐」「精选歌单」用）。</summary>
 public sealed record OpenRecommendedPlaylistMessage(PlaylistBrief Brief);
+
+/// <summary>请求详情页打开一张专辑 (搜索页点专辑卡片用).</summary>
+public sealed record OpenAlbumDetailMessage(AlbumSearchResult Album);
+
+/// <summary>请求详情页打开一位歌手 (搜索页点歌手卡片用).</summary>
+public sealed record OpenSingerDetailMessage(SingerSearchResult Singer);
 
 /// <summary>请求歌单页选中当前账号里的某个歌单（首页「我的歌单」卡片用）。</summary>
 public sealed record PlaylistSelectedMessage(PlaylistRow Row);
@@ -218,6 +225,9 @@ public sealed record DropTrackRowMessage(TrackRow Row);
 /// 的页面才去翻页。视图因此不需要知道自己是哪个页面的视图。
 /// </summary>
 public sealed record LoadMoreTracksMessage(object Source);
+
+/// <summary>搜索结果页的专辑 / 歌单 / 歌手列表滚到底了, 让页面自己翻下一页.</summary>
+public sealed record LoadMoreSearchMessage;
 
 // ==================================================================== 账号
 

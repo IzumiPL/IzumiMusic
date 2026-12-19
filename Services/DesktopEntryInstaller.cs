@@ -42,8 +42,18 @@ public static class DesktopEntryInstaller
             if (exec is null)
                 return;
 
-            WriteIfChanged(Path.Combine(root, "applications", EntryFileName), Encoding.UTF8.GetBytes(BuildEntry(exec)));
-            WriteIfChanged(Path.Combine(root, "icons", "hicolor", "256x256", "apps", IconFileName), ReadAsset("Assets/app.png"));
+            var entryChanged = WriteIfChanged(Path.Combine(root, "applications", EntryFileName), Encoding.UTF8.GetBytes(BuildEntry(exec)));
+            var iconDir = Path.Combine(root, "icons", "hicolor");
+            var iconChanged = WriteIfChanged(Path.Combine(iconDir, "256x256", "apps", IconFileName), ReadAsset("Assets/app.png"));
+
+            // 图标目录里只要存在 gtk 的 icon-theme.cache，之后新增的图标就不会被 GTK/GNOME Shell
+            // 看见（缓存里没有这个名字，查找直接落空，媒体卡退回通用图标）。写完图标必须重建缓存；
+            // 没有变化时一个字都不碰，避免白白改写缓存。
+            if (iconChanged)
+                RefreshIconCache(iconDir);
+
+            if (entryChanged)
+                RefreshDesktopDatabase(Path.Combine(root, "applications"));
         }
         catch (Exception ex)
         {
@@ -127,7 +137,55 @@ public static class DesktopEntryInstaller
         return string.IsNullOrEmpty(home) ? null : Path.Combine(home, ".local", "share");
     }
 
-    private static void WriteIfChanged(string path, byte[] bytes)
+    /// <summary>重建 icon-theme.cache；系统没有这个工具就跳过，下次扫描目录也能找到图标。</summary>
+    private static void RefreshIconCache(string iconDir)
+    {
+        // -t：用户级 hicolor 只有各尺寸子目录、没有 index.theme，默认会因找不到索引拒绝建缓存。
+        RunTool("gtk-update-icon-cache", "-f", "-t", iconDir);
+    }
+
+    private static void RefreshDesktopDatabase(string applicationsDir)
+    {
+        RunTool("update-desktop-database", applicationsDir);
+    }
+
+    private static void RunTool(string file, params string[] arguments)
+    {
+        try
+        {
+            var start = new System.Diagnostics.ProcessStartInfo(file)
+            {
+                UseShellExecute = false,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                CreateNoWindow = true,
+            };
+            foreach (var argument in arguments)
+                start.ArgumentList.Add(argument);
+
+            using var process = System.Diagnostics.Process.Start(start);
+            if (process is null)
+                return;
+
+            // 工具卡死不该拖住启动；两秒还没结束就当它不可用。
+            if (!process.WaitForExit(2000))
+            {
+                try
+                {
+                    process.Kill(entireProcessTree: true);
+                }
+                catch (Exception)
+                {
+                }
+            }
+        }
+        catch (Exception)
+        {
+            // 工具没装（精简系统、容器）：图标仍按目录扫描可用，不算失败。
+        }
+    }
+
+    private static bool WriteIfChanged(string path, byte[] bytes)
     {
         if (File.Exists(path))
         {
@@ -137,7 +195,7 @@ public static class DesktopEntryInstaller
                 if (new FileInfo(path).Length == bytes.Length &&
                     File.ReadAllBytes(path).AsSpan().SequenceEqual(bytes))
                 {
-                    return;
+                    return false;
                 }
             }
             catch (Exception)
@@ -154,5 +212,6 @@ public static class DesktopEntryInstaller
         var temp = path + ".izumi-tmp";
         File.WriteAllBytes(temp, bytes);
         File.Move(temp, path, overwrite: true);
+        return true;
     }
 }
